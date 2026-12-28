@@ -1,0 +1,7 @@
+node_modules/
+dist/
+qa_renders/
+.qa_tmp_profile*/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,190 @@
+{
+  "project": "Velocity Strike",
+  "generatedAt": "2026-12-28T20:30:28.576Z",
+  "sourceAudit": {
+    "inspectedDirectory": "C:\\Program Files\\WindowsApps\\A278AB0D.Asphalt9_54.1.0.0_x64__h6adky7gbf63m",
+    "finding": "Contains proprietary .pack archives and executables belonging to Asphalt 9. Per legal and technical restrictions, no proprietary archives were extracted or reused. All assets in Velocity Strike are 100% original."
+  },
+  "assets": [
+    {
+      "id": "player_hypercar",
+      "path": "/assets/models/hypercar.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Player metallic-blue performance hypercar with articulated wheels, steering pivots, hood guns, spoiler, and exhausts",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 4083184
+    },
+    {
+      "id": "enemy_combat",
+      "path": "/assets/models/combat_drone.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Combat drone gunship",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 286752
+    },
+    {
+      "id": "enemy_surveillance",
+      "path": "/assets/models/surveillance_drone.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Surveillance recon drone",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 239952
+    },
+    {
+      "id": "enemy_attack",
+      "path": "/assets/models/attack_drone.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Aggressive interceptor attack drone",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 93436
+    },
+    {
+      "id": "enemy_helicopter",
+      "path": "/assets/models/helicopter.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Military gunship helicopter with main and tail rotors",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 317852
+    },
+    {
+      "id": "obstacle_barrel",
+      "path": "/assets/models/obstacle_barrel.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Explosive / oil barrel road obstacle",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 50980
+    },
+    {
+      "id": "obstacle_barrier",
+      "path": "/assets/models/obstacle_barrier.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Concrete highway barrier",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 39692
+    },
+    {
+      "id": "obstacle_roadblock",
+      "path": "/assets/models/obstacle_roadblock.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Steel highway roadblock",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 144680
+    },
+    {
+      "id": "obstacle_barricade",
+      "path": "/assets/models/obstacle_barricade.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Construction barricade with warning beacon",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 125932
+    },
+    {
+      "id": "obstacle_wreck",
+      "path": "/assets/models/obstacle_wreck.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Wrecked vehicle road hazard",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 48848
+    },
+    {
+      "id": "obstacle_debris",
+      "path": "/assets/models/obstacle_debris.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Concrete road debris cluster",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 73716
+    },
+    {
+      "id": "pickup_ammo",
+      "path": "/assets/models/pickup_ammo.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Ammunition crate pickup",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 117000
+    },
+    {
+      "id": "pickup_nitro",
+      "path": "/assets/models/pickup_nitro.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Nitro canister pickup",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 35908
+    },
+    {
+      "id": "pickup_shield",
+      "path": "/assets/models/pickup_shield.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Energy shield core pickup",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 18960
+    },
+    {
+      "id": "building_glass_tower",
+      "path": "/assets/models/building_glass_tower.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Stepped glass curtain-wall skyscraper with recessed lobby, structural belt truss, and rooftop HVAC",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 463156
+    },
+    {
+      "id": "building_balcony_highrise",
+      "path": "/assets/models/building_balcony_highrise.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Warm concrete and glass residential high-rise with protruding slab balconies and balustrades",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 753816
+    },
+    {
+      "id": "building_spire_tower",
+      "path": "/assets/models/building_spire_tower.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Tapered landmark spire tower with 6 exterior steel fins and observation decks",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 224100
+    },
+    {
+      "id": "building_terrace_complex",
+      "path": "/assets/models/building_terrace_complex.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Stepped terrace modern hillside complex with warm sandstone podium and overhangs",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 377928
+    },
+    {
+      "id": "env_conifer_tree",
+      "path": "/assets/models/conifer_tree.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Multi-branch conifer pine tree with wooden limbs and foliage cards",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 125848
+    },
+    {
+      "id": "env_cliff_rock",
+      "path": "/assets/models/cliff_rock.glb",
+      "format": "GLB (glTF 2.0 Binary)",
+      "purpose": "Multi-octave displaced stratified cliff rock",
+      "source": "Original procedural 3D geometry created for Velocity Strike",
+      "license": "Original / Project-owned (MIT)",
+      "sizeBytes": 93424
+    }
+  ]
+}

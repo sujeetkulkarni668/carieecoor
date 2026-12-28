@@ -1,0 +1,337 @@
+import * as THREE from 'three';
+import { AssetManager } from './AssetManager';
+import { AudioManager } from './AudioManager';
+import { CombatSystem, Targetable } from './CombatSystem';
+import { EnemyHudMarker, GameState } from './GameState';
+import { buildEnemyModel, EnemyType } from './models/EnemyModelBuilder';
+import { SphereCollider } from './PhysicsCollision';
+import { RoadPath } from './RoadPath';
+import { VFXManager } from './VFXManager';
+
+export interface ActiveEnemy extends Targetable {
+  id: number;
+  type: EnemyType;
+  mesh: THREE.Group;
+  pos: THREE.Vector3;
+  sOffset: number;
+  lateral: number;
+  hp: number;
+  maxHp: number;
+  hitRadius: number;
+  fireTimer: number;
+  phaseOffset: number;
+  hoverHeight: number;
+  targetAheadDist: number;
+  destroyed: boolean;
+}
+
+export class EnemyManager {
+  public readonly enemies: ActiveEnemy[] = [];
+  private nextId = 1;
+  private spawnTimer = 2.0;
+  private rotorSoundTimer = 0;
+
+  private readonly templates = new Map<EnemyType, THREE.Group>();
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly vfx: VFXManager,
+    private readonly audio: AudioManager
+  ) {}
+
+  public async init(assets: AssetManager): Promise<void> {
+    const map: [EnemyType, string][] = [
+      ['combat', '/assets/models/combat_drone.glb'],
+      ['surveillance', '/assets/models/surveillance_drone.glb'],
+      ['attack', '/assets/models/attack_drone.glb'],
+      ['helicopter', '/assets/models/helicopter.glb'],
+    ];
+    for (const [type, path] of map) {
+      let model = await assets.loadGLB(path);
+      if (!model) model = buildEnemyModel(type);
+      this.templates.set(type, model);
+    }
+  }
+
+  public reset(): void {
+    for (const e of this.enemies) {
+      this.scene.remove(e.mesh);
+    }
+    this.enemies.length = 0;
+    this.spawnTimer = 1.6;
+  }
+
+  public getTargets(): Targetable[] {
+    return this.enemies;
+  }
+
+  public applyForwardShockwave(
+    carPos: THREE.Vector3,
+    carForward: THREE.Vector3,
+    state: GameState
+  ): void {
+    const toEnemy = new THREE.Vector3();
+    for (const e of this.enemies) {
+      toEnemy.subVectors(e.pos, carPos);
+      const dist = toEnemy.length();
+      if (dist > 0.1 && dist < 26) {
+        const dot = toEnemy.normalize().dot(carForward);
+        if (dot > 0.45) {
+          e.takeDamage(e.type === 'helicopter' ? 65 : 100);
+          if (e.destroyed) {
+            state.addScore(e.type === 'helicopter' ? 600 : 180);
+          }
+        }
+      }
+    }
+  }
+
+  public update(
+    dt: number,
+    timeSec: number,
+    state: GameState,
+    playerS: number,
+    playerLateral: number,
+    carPos: THREE.Vector3,
+    carSpeed: number,
+    roadPath: RoadPath,
+    combat: CombatSystem
+  ): void {
+    // Wave progression based on distance
+    const targetWave = 1 + Math.floor(state.distanceMeters / 650);
+    if (targetWave > state.wave) {
+      state.wave = targetWave;
+      state.showBanner(
+        state.wave % 2 === 0
+          ? `WAVE ${state.wave} — GUNSHIP ALERT`
+          : `WAVE ${state.wave} — INTENSIFYING`,
+        2.5
+      );
+      if (state.wave % 2 === 0 && !this.hasHelicopter()) {
+        this.spawnEnemy('helicopter', playerS, roadPath, state.wave);
+      }
+    }
+
+    const maxActive = Math.min(7, 2 + state.wave);
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.enemies.length < maxActive) {
+      const roll = Math.random();
+      let type: EnemyType = 'combat';
+      if (roll < 0.35) type = 'combat';
+      else if (roll < 0.62) type = 'surveillance';
+      else if (roll < 0.90 || state.wave < 2) type = 'attack';
+      else if (!this.hasHelicopter()) type = 'helicopter';
+
+      this.spawnEnemy(type, playerS, roadPath, state.wave);
+      this.spawnTimer = Math.max(1.5, 3.8 - state.wave * 0.25);
+    }
+
+    if (this.enemies.length > 0) {
+      this.rotorSoundTimer -= dt;
+      if (this.rotorSoundTimer <= 0) {
+        this.audio.playRotorPulse(this.hasHelicopter());
+        this.rotorSoundTimer = this.hasHelicopter() ? 0.16 : 0.28;
+      }
+    }
+
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.destroyed) {
+        this.scene.remove(e.mesh);
+        this.enemies.splice(i, 1);
+        continue;
+      }
+
+      this.animateRotors(e, dt);
+
+      const t = timeSec + e.phaseOffset;
+      const roadAhead = roadPath.sampleAt(playerS + e.targetAheadDist);
+      const maxLat = Math.max(2.5, roadAhead.halfWidth - 1.8);
+
+      let targetLat = Math.sin(t * 0.95) * maxLat;
+      let targetY = e.hoverHeight + Math.sin(t * 2.2) * 0.35;
+      let targetAhead = e.targetAheadDist;
+
+      if (e.type === 'surveillance') {
+        targetLat = Math.cos(t * 0.8) * maxLat;
+        targetY = 2.9 + Math.sin(t * 1.8) * 0.45;
+      } else if (e.type === 'attack') {
+        const dive = Math.sin(t * 2.0);
+        targetLat = THREE.MathUtils.lerp(e.lateral, playerLateral, 0.04) + Math.sin(t * 2.6) * 2.8;
+        targetY = 1.9 + (dive > 0 ? dive * 1.8 : 0);
+        targetAhead = 22 + Math.cos(t * 1.5) * 6;
+      } else if (e.type === 'helicopter') {
+        targetLat = Math.sin(t * 0.52) * maxLat;
+        targetY = 3.8 + Math.sin(t * 1.2) * 0.5;
+        targetAhead = 42 + Math.sin(t * 0.65) * 7;
+      }
+
+      e.sOffset = THREE.MathUtils.lerp(e.sOffset, targetAhead, 1 - Math.exp(-3.2 * dt));
+      e.lateral = THREE.MathUtils.lerp(e.lateral, targetLat, 1 - Math.exp(-2.8 * dt));
+
+      const worldPos = roadPath.roadToWorld(playerS + e.sOffset, e.lateral, 0);
+      e.pos.x = worldPos.x;
+      e.pos.z = worldPos.z;
+      e.pos.y = THREE.MathUtils.lerp(e.pos.y, targetY, 1 - Math.exp(-4.0 * dt));
+
+      e.mesh.position.copy(e.pos);
+      e.mesh.lookAt(carPos.x, carPos.y + 0.8, carPos.z);
+
+      // Distinct firing patterns & intervals per enemy type
+      e.fireTimer -= dt;
+      if (e.fireTimer <= 0) {
+        const aimPos = carPos.clone().add(new THREE.Vector3(0, 0.65, 0));
+        const projSpeed = carSpeed + (e.type === 'helicopter' ? 54 : 42);
+        const dmg = e.type === 'helicopter' ? 14 : e.type === 'attack' ? 10 : 7;
+
+        if (e.type === 'helicopter') {
+          // Dual rocket-pod twin shot
+          combat.spawnEnemyProjectile(e.pos.clone().add(new THREE.Vector3(-1.2, -0.3, 0)), aimPos, projSpeed, dmg);
+          combat.spawnEnemyProjectile(e.pos.clone().add(new THREE.Vector3(1.2, -0.3, 0)), aimPos, projSpeed, dmg);
+          e.fireTimer = 1.35;
+        } else if (e.type === 'attack') {
+          combat.spawnEnemyProjectile(e.pos.clone(), aimPos, projSpeed + 6, dmg);
+          e.fireTimer = 1.5;
+        } else if (e.type === 'combat') {
+          combat.spawnEnemyProjectile(e.pos.clone(), aimPos, projSpeed, dmg);
+          e.fireTimer = 2.1;
+        } else {
+          // Surveillance drone fires occasional light tracer
+          combat.spawnEnemyProjectile(e.pos.clone(), aimPos, projSpeed - 4, 5);
+          e.fireTimer = 3.2;
+        }
+      }
+    }
+  }
+
+  private hasHelicopter(): boolean {
+    return this.enemies.some((e) => e.type === 'helicopter');
+  }
+
+  private animateRotors(e: ActiveEnemy, dt: number): void {
+    const main = e.mesh.getObjectByName('main_rotor');
+    const tail = e.mesh.getObjectByName('tail_rotor');
+    if (main) main.rotation.y += dt * 26;
+    if (tail) tail.rotation.x += dt * 36;
+    for (let i = 0; i < 4; i++) {
+      const r = e.mesh.getObjectByName(`rotor_${i}`);
+      if (r) r.rotation.y += dt * 32;
+    }
+  }
+
+  private spawnEnemy(
+    type: EnemyType,
+    playerS: number,
+    roadPath: RoadPath,
+    wave: number
+  ): void {
+    const template = this.templates.get(type);
+    const mesh = template ? template.clone(true) : buildEnemyModel(type);
+
+    const targetAheadDist =
+      type === 'helicopter'
+        ? 44
+        : type === 'surveillance'
+        ? 30
+        : type === 'attack'
+        ? 25
+        : 32;
+
+    const hoverHeight =
+      type === 'helicopter'
+        ? 3.8
+        : type === 'surveillance'
+        ? 2.9
+        : type === 'attack'
+        ? 2.2
+        : 2.3;
+
+    const samp = roadPath.sampleAt(playerS + targetAheadDist + 45);
+    const lateral = (Math.random() * 2 - 1) * Math.max(2.5, samp.halfWidth - 2.0);
+    const pos = roadPath.roadToWorld(
+      playerS + targetAheadDist + 45,
+      lateral,
+      hoverHeight + 4
+    );
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+
+    const baseHp =
+      type === 'helicopter'
+        ? 170 + wave * 28
+        : type === 'attack'
+        ? 64 + wave * 8
+        : type === 'combat'
+        ? 52 + wave * 6
+        : 40 + wave * 4;
+
+    const enemy: ActiveEnemy = {
+      id: this.nextId++,
+      type,
+      mesh,
+      pos,
+      sOffset: targetAheadDist + 45,
+      lateral,
+      hp: baseHp,
+      maxHp: baseHp,
+      hitRadius: type === 'helicopter' ? 3.2 : 1.75,
+      fireTimer: 1.4 + Math.random() * 1.0,
+      phaseOffset: Math.random() * Math.PI * 2,
+      hoverHeight,
+      targetAheadDist,
+      destroyed: false,
+      getHitSphere: (): SphereCollider => ({
+        center: enemy.pos,
+        radius: enemy.hitRadius,
+      }),
+      getPosition: () => enemy.pos,
+      takeDamage: (amount: number): boolean => {
+        if (enemy.destroyed) return false;
+        enemy.hp -= amount;
+        if (enemy.hp <= 0) {
+          enemy.destroyed = true;
+          const isLarge = enemy.type === 'helicopter';
+          this.vfx.spawnExplosion(enemy.pos, isLarge);
+          this.audio.playExplosion(isLarge);
+          return true;
+        }
+        return false;
+      },
+    };
+
+    this.enemies.push(enemy);
+  }
+
+  public getHudMarkers(
+    camera: THREE.Camera,
+    carPos: THREE.Vector3
+  ): EnemyHudMarker[] {
+    const markers: EnemyHudMarker[] = [];
+    const proj = new THREE.Vector3();
+    for (const e of this.enemies) {
+      proj.copy(e.pos).project(camera);
+      const inFront = proj.z < 1;
+      if (!inFront) continue;
+      const sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-proj.y * 0.5 + 0.5) * window.innerHeight;
+      if (
+        sx < 20 ||
+        sx > window.innerWidth - 20 ||
+        sy < 20 ||
+        sy > window.innerHeight - 20
+      ) {
+        continue;
+      }
+      markers.push({
+        id: e.id,
+        type: e.type,
+        screenX: sx,
+        screenY: sy,
+        inFront,
+        hpRatio: Math.max(0, e.hp / e.maxHp),
+        distance: Math.round(carPos.distanceTo(e.pos)),
+      });
+    }
+    return markers;
+  }
+}

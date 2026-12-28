@@ -1,0 +1,438 @@
+import * as THREE from 'three';
+
+interface GpuParticle {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  color: THREE.Color;
+  life: number;
+  maxLife: number;
+  startSize: number;
+  endSize: number;
+  gravity: number;
+  active: boolean;
+}
+
+interface SmokePuff {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  startScale: number;
+  endScale: number;
+  rotSpeed: number;
+  active: boolean;
+}
+
+interface SkidMark {
+  mesh: THREE.Mesh;
+  life: number;
+  active: boolean;
+}
+
+const MAX_GPU_PARTICLES = 320;
+
+export class VFXManager {
+  private readonly particles: GpuParticle[] = [];
+  private readonly posAttr: THREE.BufferAttribute;
+  private readonly colAttr: THREE.BufferAttribute;
+  private readonly sizeAttr: THREE.BufferAttribute;
+  private readonly alphaAttr: THREE.BufferAttribute;
+  private readonly pointsMesh: THREE.Points;
+
+  private readonly smokePuffs: SmokePuff[] = [];
+  private readonly skidMarks: SkidMark[] = [];
+  private readonly muzzleFlashes: { mesh: THREE.Mesh; timer: number }[] = [];
+  private shockwaveRing: THREE.Mesh | null = null;
+  private shockwaveTimer = 0;
+
+  private readonly skidGeo = new THREE.PlaneGeometry(0.32, 1.35);
+
+  constructor(private readonly scene: THREE.Scene) {
+    // 1. Single-draw-call GPU-accelerated particle system (sparks, nitro, impacts, explosions)
+    const positions = new Float32Array(MAX_GPU_PARTICLES * 3);
+    const colors = new Float32Array(MAX_GPU_PARTICLES * 3);
+    const sizes = new Float32Array(MAX_GPU_PARTICLES);
+    const alphas = new Float32Array(MAX_GPU_PARTICLES);
+
+    this.posAttr = new THREE.BufferAttribute(positions, 3);
+    this.colAttr = new THREE.BufferAttribute(colors, 3);
+    this.sizeAttr = new THREE.BufferAttribute(sizes, 1);
+    this.alphaAttr = new THREE.BufferAttribute(alphas, 1);
+
+    this.posAttr.setUsage(THREE.DynamicDrawUsage);
+    this.colAttr.setUsage(THREE.DynamicDrawUsage);
+    this.sizeAttr.setUsage(THREE.DynamicDrawUsage);
+    this.alphaAttr.setUsage(THREE.DynamicDrawUsage);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', this.posAttr);
+    geo.setAttribute('aColor', this.colAttr);
+    geo.setAttribute('aSize', this.sizeAttr);
+    geo.setAttribute('aAlpha', this.alphaAttr);
+
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aAlpha;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = aColor;
+          vAlpha = aAlpha;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * (280.0 / max(1.0, -mvPosition.z));
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha <= 0.005) discard;
+          vec2 c = gl_PointCoord - vec2(0.5);
+          float r2 = dot(c, c);
+          if (r2 > 0.25) discard;
+          float falloff = smoothstep(0.25, 0.02, r2);
+          gl_FragColor = vec4(vColor, vAlpha * falloff);
+        }
+      `,
+    });
+
+    this.pointsMesh = new THREE.Points(geo, mat);
+    this.pointsMesh.frustumCulled = false;
+    this.scene.add(this.pointsMesh);
+
+    for (let i = 0; i < MAX_GPU_PARTICLES; i++) {
+      this.particles.push({
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        color: new THREE.Color(1, 1, 1),
+        life: 0,
+        maxLife: 1,
+        startSize: 1,
+        endSize: 0,
+        gravity: 0,
+        active: false,
+      });
+    }
+
+    // 2. Drift skid mark pool
+    this.skidGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 120; i++) {
+      const sMat = new THREE.MeshBasicMaterial({
+        color: 0x090a0d,
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.skidGeo, sMat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.skidMarks.push({ mesh, life: 0, active: false });
+    }
+
+    // 3. Dual muzzle flash meshes
+    for (let i = 0; i < 2; i++) {
+      const flashMat = new THREE.MeshBasicMaterial({
+        color: 0x99f3ff,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), flashMat);
+      mesh.scale.set(0.8, 0.8, 2.2);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.muzzleFlashes.push({ mesh, timer: 0 });
+    }
+
+    // 4. Forward-arc shield shockwave ring
+    const ringGeo = new THREE.RingGeometry(
+      0.8,
+      1.35,
+      24,
+      1,
+      -Math.PI * 0.45,
+      Math.PI * 0.9
+    );
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x48f5ff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    this.shockwaveRing = new THREE.Mesh(ringGeo, ringMat);
+    this.shockwaveRing.visible = false;
+    this.scene.add(this.shockwaveRing);
+  }
+
+  public setSkidTexture(tex: THREE.Texture): void {
+    for (const s of this.skidMarks) {
+      const m = s.mesh.material as THREE.MeshBasicMaterial;
+      m.map = tex;
+      m.color.setHex(0xffffff);
+      m.needsUpdate = true;
+    }
+  }
+
+  public setSmokeTexture(tex: THREE.Texture): void {
+    for (let i = 0; i < 64; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        color: 0xe6dfd6,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.smokePuffs.push({
+        sprite,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 1,
+        startScale: 1,
+        endScale: 3,
+        rotSpeed: 0,
+        active: false,
+      });
+    }
+  }
+
+  private spawnParticle(
+    pos: THREE.Vector3,
+    vel: THREE.Vector3,
+    color: number,
+    maxLife: number,
+    startSize: number,
+    endSize: number,
+    gravity = 0
+  ): void {
+    const p = this.particles.find((item) => !item.active);
+    if (!p) return;
+    p.active = true;
+    p.life = maxLife;
+    p.maxLife = maxLife;
+    p.startSize = startSize;
+    p.endSize = endSize;
+    p.gravity = gravity;
+    p.vel.copy(vel);
+    p.pos.copy(pos);
+    p.color.setHex(color);
+  }
+
+  public spawnMuzzleFlash(idx: number, pos: THREE.Vector3): void {
+    const mf = this.muzzleFlashes[idx % 2];
+    if (!mf) return;
+    mf.mesh.position.copy(pos);
+    mf.mesh.visible = true;
+    mf.timer = 0.045;
+  }
+
+  public spawnNitroFlame(pos: THREE.Vector3, carSpeed: number): void {
+    const spawnPos = pos.clone().add(new THREE.Vector3(0, 0, 0.45));
+    const vel = new THREE.Vector3(
+      (Math.random() - 0.5) * 0.8,
+      (Math.random() - 0.5) * 0.5,
+      carSpeed * 0.25 + 14
+    );
+    const r = Math.random();
+    const color = r > 0.55 ? 0x62d8ff : 0x0066ff;
+    this.spawnParticle(spawnPos, vel, color, 0.14, 0.38, 0.04, 0);
+  }
+
+  public spawnTireSmoke(pos: THREE.Vector3): void {
+    const puff = this.smokePuffs.find((item) => !item.active);
+    if (!puff) return;
+    puff.active = true;
+    puff.maxLife = 0.65 + Math.random() * 0.25;
+    puff.life = puff.maxLife;
+    puff.startScale = 0.85;
+    puff.endScale = 3.2 + Math.random() * 0.8;
+    puff.rotSpeed = (Math.random() - 0.5) * 2.2;
+    puff.vel.set(
+      (Math.random() - 0.5) * 2.8,
+      0.55 + Math.random() * 0.75,
+      (Math.random() - 0.5) * 2.2
+    );
+    puff.sprite.position.set(pos.x, 0.25, pos.z);
+    puff.sprite.scale.setScalar(puff.startScale);
+    puff.sprite.material.rotation = Math.random() * Math.PI * 2;
+    puff.sprite.material.opacity = 0.42;
+    puff.sprite.visible = true;
+  }
+
+  public spawnSkidMark(pos: THREE.Vector3, yaw: number): void {
+    const s = this.skidMarks.find((item) => !item.active);
+    if (!s) return;
+    s.active = true;
+    s.life = 1.6;
+    s.mesh.position.set(pos.x, 0.025, pos.z);
+    s.mesh.rotation.y = yaw;
+    (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0.55;
+    s.mesh.visible = true;
+  }
+
+  public spawnBulletImpact(pos: THREE.Vector3, isMetal = true): void {
+    for (let i = 0; i < 8; i++) {
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 12,
+        Math.random() * 8,
+        (Math.random() - 0.5) * 12
+      );
+      this.spawnParticle(
+        pos,
+        vel,
+        isMetal ? 0xffcc44 : 0x00e5ff,
+        0.24,
+        0.55,
+        0.05,
+        -18
+      );
+    }
+  }
+
+  public spawnSparks(pos: THREE.Vector3, count = 12): void {
+    for (let i = 0; i < count; i++) {
+      const vel = new THREE.Vector3(
+        (Math.random() - 0.5) * 16,
+        3 + Math.random() * 10,
+        (Math.random() - 0.5) * 16
+      );
+      this.spawnParticle(pos, vel, 0xffaa22, 0.36, 0.6, 0.05, -24);
+    }
+  }
+
+  public spawnExplosion(pos: THREE.Vector3, large = false): void {
+    const count = large ? 42 : 24;
+    for (let i = 0; i < count; i++) {
+      const speed = (large ? 22 : 14) * (0.4 + Math.random() * 0.8);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI;
+      const vel = new THREE.Vector3(
+        Math.sin(phi) * Math.cos(theta) * speed,
+        Math.abs(Math.cos(phi)) * speed * 0.85,
+        Math.sin(phi) * Math.sin(theta) * speed
+      );
+      const col = i % 3 === 0 ? 0xff3300 : i % 3 === 1 ? 0xffaa00 : 0xff6600;
+      this.spawnParticle(
+        pos,
+        vel,
+        col,
+        large ? 0.78 : 0.5,
+        large ? 2.6 : 1.6,
+        0.15,
+        -9
+      );
+    }
+  }
+
+  public spawnShieldShockwave(carPos: THREE.Vector3, yaw = 0): void {
+    if (!this.shockwaveRing) return;
+    this.shockwaveRing.position.set(carPos.x, 0.45, carPos.z);
+    this.shockwaveRing.rotation.y = yaw + Math.PI / 2;
+    this.shockwaveRing.scale.setScalar(1);
+    this.shockwaveRing.visible = true;
+    this.shockwaveTimer = 0.42;
+  }
+
+  public update(dt: number): void {
+    for (let i = 0; i < MAX_GPU_PARTICLES; i++) {
+      const p = this.particles[i];
+      if (!p.active) {
+        this.alphaAttr.setX(i, 0);
+        continue;
+      }
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        this.alphaAttr.setX(i, 0);
+        continue;
+      }
+      p.vel.y += p.gravity * dt;
+      p.pos.addScaledVector(p.vel, dt);
+      const t = 1 - p.life / p.maxLife;
+      this.posAttr.setXYZ(i, p.pos.x, p.pos.y, p.pos.z);
+      this.colAttr.setXYZ(i, p.color.r, p.color.g, p.color.b);
+      this.sizeAttr.setX(i, THREE.MathUtils.lerp(p.startSize, p.endSize, t));
+      this.alphaAttr.setX(i, 1 - t);
+    }
+    this.posAttr.needsUpdate = true;
+    this.colAttr.needsUpdate = true;
+    this.sizeAttr.needsUpdate = true;
+    this.alphaAttr.needsUpdate = true;
+
+    for (const s of this.smokePuffs) {
+      if (!s.active) continue;
+      s.life -= dt;
+      if (s.life <= 0) {
+        s.active = false;
+        s.sprite.visible = false;
+        continue;
+      }
+      s.sprite.position.addScaledVector(s.vel, dt);
+      s.vel.multiplyScalar(Math.exp(-1.8 * dt));
+      const t = 1 - s.life / s.maxLife;
+      const sc = THREE.MathUtils.lerp(s.startScale, s.endScale, t);
+      s.sprite.scale.setScalar(sc);
+      s.sprite.material.rotation += s.rotSpeed * dt;
+      s.sprite.material.opacity = 0.42 * (1 - t);
+    }
+
+    for (const s of this.skidMarks) {
+      if (!s.active) continue;
+      s.life -= dt;
+      if (s.life <= 0) {
+        s.active = false;
+        s.mesh.visible = false;
+        continue;
+      }
+      (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(
+        0.55,
+        s.life * 0.4
+      );
+    }
+
+    for (const mf of this.muzzleFlashes) {
+      if (mf.timer > 0) {
+        mf.timer -= dt;
+        if (mf.timer <= 0) mf.mesh.visible = false;
+      }
+    }
+
+    if (this.shockwaveTimer > 0 && this.shockwaveRing) {
+      this.shockwaveTimer -= dt;
+      const progress = 1 - this.shockwaveTimer / 0.42;
+      this.shockwaveRing.scale.setScalar(1 + progress * 10);
+      (this.shockwaveRing.material as THREE.MeshBasicMaterial).opacity =
+        (1 - progress) * 0.85;
+      if (this.shockwaveTimer <= 0) {
+        this.shockwaveRing.visible = false;
+      }
+    }
+  }
+
+  public clear(): void {
+    for (let i = 0; i < MAX_GPU_PARTICLES; i++) {
+      this.particles[i].active = false;
+      this.alphaAttr.setX(i, 0);
+    }
+    this.alphaAttr.needsUpdate = true;
+
+    for (const s of this.smokePuffs) {
+      s.active = false;
+      s.sprite.visible = false;
+    }
+    for (const s of this.skidMarks) {
+      s.active = false;
+      s.mesh.visible = false;
+    }
+  }
+}
