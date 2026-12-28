@@ -697,66 +697,66 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   chassis.name = 'chassis';
   root.add(chassis);
 
-  // --- Physically Calibrated PBR Materials ---
+  // --- Restrained, Production-Grade Automotive PBR Materials ---
   const paintMat = new THREE.MeshPhysicalMaterial({
     name: 'HypercarPaintBlue',
-    color: new THREE.Color(0x0c59f0),
-    metalness: 0.66,
-    roughness: 0.18,
+    color: new THREE.Color(0x0944c4), // deep metallic electric blue
+    metalness: 0.68,
+    roughness: 0.25,
     normalMap: tex.flakeNormal ?? null,
-    normalScale: new THREE.Vector2(0.018, 0.018),
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.078,
+    normalScale: new THREE.Vector2(0.012, 0.012),
+    clearcoat: 0.90,
+    clearcoatRoughness: 0.135,
     clearcoatRoughnessMap: tex.clearcoatRoughness ?? null,
-    ior: 1.54,
-    reflectivity: 0.94,
-    envMapIntensity: 1.15,
-    iridescence: 0.06,
+    ior: 1.50,
+    reflectivity: 0.86,
+    envMapIntensity: 0.78,
+    iridescence: 0.02,
     iridescenceIOR: 1.38,
   });
 
   const carbonMat = new THREE.MeshPhysicalMaterial({
     name: 'HypercarCarbon',
-    color: new THREE.Color(tex.carbonMap ? 0x7c8490 : 0x161920),
+    color: new THREE.Color(tex.carbonMap ? 0x525760 : 0x15181e), // subtle fine satin prepreg carbon
     map: tex.carbonMap ?? null,
     normalMap: tex.carbonNormal ?? null,
-    normalScale: new THREE.Vector2(0.42, 0.42),
+    normalScale: new THREE.Vector2(0.22, 0.22),
     roughnessMap: tex.carbonRoughness ?? null,
-    metalness: 0.18,
-    roughness: 0.48,
-    clearcoat: 0.46,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 0.55,
+    metalness: 0.14,
+    roughness: 0.50,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.38,
   });
 
   const glossBlackMat = new THREE.MeshPhysicalMaterial({
     name: 'HypercarGlossBlack',
-    color: new THREE.Color(0x080a0e),
-    metalness: 0.22,
-    roughness: 0.12,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.07,
-    envMapIntensity: 1.05,
+    color: new THREE.Color(0x0a0d12),
+    metalness: 0.18,
+    roughness: 0.16,
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.10,
+    envMapIntensity: 0.75,
   });
 
   const matteWellMat = new THREE.MeshStandardMaterial({
     name: 'HypercarInnerWell',
-    color: new THREE.Color(0x06070a),
-    metalness: 0.04,
-    roughness: 0.94,
+    color: new THREE.Color(0x07080b),
+    metalness: 0.03,
+    roughness: 0.95,
   });
 
   const glassMat = new THREE.MeshPhysicalMaterial({
     name: 'HypercarGlass',
-    color: new THREE.Color(0x091322),
-    metalness: 0.06,
-    roughness: 0.045,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
+    color: new THREE.Color(0x0b1624),
+    metalness: 0.05,
+    roughness: 0.06,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.045,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.72,
     ior: 1.52,
-    envMapIntensity: 1.25,
+    envMapIntensity: 1.05,
   });
 
   const grilleMat = new THREE.MeshStandardMaterial({
@@ -785,97 +785,89 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
 
   const gunMetalMat = new THREE.MeshStandardMaterial({
     name: 'HypercarGunmetal',
-    color: new THREE.Color(0x20252e),
-    metalness: 0.90,
-    roughness: 0.26,
+    color: new THREE.Color(0x252a33),
+    metalness: 0.84,
+    roughness: 0.34,
   });
 
   const titaniumMat = new THREE.MeshStandardMaterial({
     name: 'HypercarTitanium',
-    color: new THREE.Color(0x747e8f),
-    metalness: 0.95,
-    roughness: 0.20,
+    color: new THREE.Color(0x5d6675),
+    metalness: 0.86,
+    roughness: 0.30,
   });
 
   const heatTitaniumMat = new THREE.MeshStandardMaterial({
     name: 'HypercarExhaustTitanium',
-    color: new THREE.Color(tex.titaniumHeatMap ? 0xffffff : 0x5c7299),
-    map: tex.titaniumHeatMap ?? null,
-    metalness: 0.94,
-    roughness: 0.18,
+    color: new THREE.Color(0x525864), // restrained brushed dark titanium/stainless
+    map: null,
+    metalness: 0.78,
+    roughness: 0.42,
   });
 
   const exhaustBoreMat = new THREE.MeshStandardMaterial({
     name: 'HypercarExhaustBore',
     color: new THREE.Color(0x06080c),
     emissive: new THREE.Color(0x0a3880),
-    emissiveIntensity: 0.12,
-    roughness: 0.65,
-    metalness: 0.35,
+    emissiveIntensity: 0.0,
+    roughness: 0.72,
+    metalness: 0.28,
   });
 
   const drlWhiteMat = new THREE.MeshStandardMaterial({
     name: 'HypercarDRLWhite',
-    color: new THREE.Color(0xf8fcff),
-    emissive: new THREE.Color(0xdff4ff),
-    emissiveIntensity: 2.05,
-    roughness: 0.10,
+    color: new THREE.Color(0xf6faff),
+    emissive: new THREE.Color(0xdbefff),
+    emissiveIntensity: 1.75,
+    roughness: 0.12,
   });
 
   const amberMarkerMat = new THREE.MeshStandardMaterial({
     name: 'HypercarAmberMarker',
-    color: new THREE.Color(0xff9c24),
-    emissive: new THREE.Color(0xff7e00),
-    emissiveIntensity: 2.2,
-    roughness: 0.14,
-  });
-
-  const redAccentMat = new THREE.MeshStandardMaterial({
-    name: 'HypercarRedAccent',
-    color: new THREE.Color(0xcc0818),
-    emissive: new THREE.Color(0xff0016),
-    emissiveIntensity: 1.55,
-    roughness: 0.14,
+    color: new THREE.Color(0xe6881c),
+    emissive: new THREE.Color(0xc96500),
+    emissiveIntensity: 0.95,
+    roughness: 0.20,
   });
 
   const tailLedMat = new THREE.MeshStandardMaterial({
     name: 'HypercarTailLED',
-    color: new THREE.Color(tex.taillightLensMap ? 0xffffff : 0xe61020),
+    color: new THREE.Color(tex.taillightLensMap ? 0xffffff : 0xd0101e),
     map: tex.taillightLensMap ?? null,
-    emissive: new THREE.Color(0xe60c1c),
+    emissive: new THREE.Color(0xc90c1a),
     emissiveMap: tex.taillightLensMap ?? null,
-    emissiveIntensity: 2.3,
-    roughness: 0.12,
+    emissiveIntensity: 1.75,
+    roughness: 0.16,
   });
 
   const goldMat = new THREE.MeshStandardMaterial({
     name: 'HypercarGoldCap',
-    color: new THREE.Color(0xe4b83e),
-    metalness: 0.94,
-    roughness: 0.22,
+    color: new THREE.Color(0xb89238),
+    metalness: 0.88,
+    roughness: 0.28,
   });
 
   const caliperRedMat = new THREE.MeshPhysicalMaterial({
     name: 'HypercarCaliperRed',
-    color: new THREE.Color(0xe0121e),
-    metalness: 0.26,
-    roughness: 0.17,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.08,
+    color: new THREE.Color(0xb8141c),
+    metalness: 0.20,
+    roughness: 0.22,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.12,
   });
 
   const rimMat = new THREE.MeshStandardMaterial({
     name: 'HypercarRimBlack',
-    color: new THREE.Color(0x1b2029),
-    metalness: 0.90,
-    roughness: 0.24,
+    color: new THREE.Color(0x1a1e26),
+    metalness: 0.84,
+    roughness: 0.28,
   });
 
   const rimLipMat = new THREE.MeshStandardMaterial({
     name: 'HypercarRimMachined',
-    color: new THREE.Color(0x525a68),
-    metalness: 0.92,
-    roughness: 0.22,
+    color: new THREE.Color(0x3e4550),
+    metalness: 0.86,
+    roughness: 0.28,
   });
 
   const badgeMat = new THREE.MeshPhysicalMaterial({
@@ -921,151 +913,82 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   });
 
   // ===========================================================================
-  // 2. Sculpted V-Nose Center Hood, Upper Fascia Brow & Dual Carbon Extractor Ducts
+  // 2. Smooth Continuous Sculpted Hood & Minimal Functional Cowl Vent
   // ===========================================================================
-  // Swept central electric-blue nose spine plunging cleanly to sharp V-tip at z = -2.41
+  // One wide, fluid electric-blue hood spanning cleanly from nose tip to windshield cowl
   const centerHoodGeo = createLoftSurface(
     [
-      [[-0.14, 0.305, -2.39], [0.0, 0.312, -2.415], [0.14, 0.305, -2.39]],
-      [[-0.25, 0.388, -2.14], [0.0, 0.402, -2.19], [0.25, 0.388, -2.14]],
-      [[-0.22, 0.478, -1.80], [0.0, 0.492, -1.83], [0.22, 0.478, -1.80]],
-      [[-0.22, 0.562, -1.40], [0.0, 0.576, -1.41], [0.22, 0.562, -1.40]],
-      [[-0.48, 0.630, -0.96], [0.0, 0.642, -0.98], [0.48, 0.630, -0.96]],
+      [[-0.18, 0.308, -2.37], [0.0, 0.314, -2.40], [0.18, 0.308, -2.37]],
+      [[-0.44, 0.395, -2.14], [0.0, 0.406, -2.18], [0.44, 0.395, -2.14]],
+      [[-0.56, 0.486, -1.80], [0.0, 0.496, -1.83], [0.56, 0.486, -1.80]],
+      [[-0.58, 0.570, -1.40], [0.0, 0.578, -1.41], [0.58, 0.570, -1.40]],
+      [[-0.64, 0.630, -0.96], [0.0, 0.640, -0.98], [0.64, 0.630, -0.96]],
     ],
-    22,
-    12,
-    { creaseDeg: 34, uvScale: 1.5, outwardHint: [0, 1, -0.15] }
+    26,
+    18,
+    { creaseDeg: 46, uvScale: 1.5, outwardHint: [0, 1, -0.15] }
   );
   const centerHoodMesh = new THREE.Mesh(centerHoodGeo, paintMat);
   centerHoodMesh.castShadow = true;
   centerHoodMesh.receiveShadow = true;
   chassis.add(centerHoodMesh);
 
-  // Full upper sculpted front nose fascia connecting center beak straight across to fender corners
+  // Full upper sculpted front nose fascia blending seamlessly into headlight brow & fender corners
   const noseBrowR = createLoftSurface(
     [
-      [[0.12, 0.306, -2.39], [0.36, 0.335, -2.31], [0.58, 0.368, -2.19], [0.80, 0.398, -2.05]],
-      [[0.22, 0.390, -2.15], [0.44, 0.420, -2.10], [0.66, 0.445, -2.02], [0.88, 0.475, -1.92]],
-      [[0.20, 0.472, -1.84], [0.42, 0.495, -1.82], [0.66, 0.562, -1.78], [0.88, 0.618, -1.74]],
+      [[0.16, 0.308, -2.37], [0.38, 0.336, -2.30], [0.59, 0.368, -2.19], [0.80, 0.398, -2.05]],
+      [[0.40, 0.395, -2.14], [0.56, 0.422, -2.08], [0.72, 0.446, -2.00], [0.88, 0.475, -1.91]],
+      [[0.52, 0.486, -1.80], [0.64, 0.515, -1.78], [0.76, 0.565, -1.76], [0.88, 0.618, -1.73]],
     ],
     16,
     14,
-    { creaseDeg: 36, uvScale: 1.5, outwardHint: [0.15, 1, -0.3] }
+    { creaseDeg: 44, uvScale: 1.5, outwardHint: [0.15, 1, -0.3] }
   );
   addSymMesh(chassis, noseBrowR, paintMat, true, true);
 
-  // Outer sculpted hood shoulder deck bridging smoothly from nose brow all the way back to cowl & fender!
+  // Outer sculpted hood shoulder deck bridging smoothly from nose brow back to cowl & fender crest
   const hoodBridgeR = createLoftSurface(
     [
-      [[0.46, 0.440, -2.06], [0.68, 0.495, -1.98], [0.89, 0.540, -1.88]],
-      [[0.52, 0.505, -1.82], [0.71, 0.580, -1.78], [0.90, 0.648, -1.72]],
-      [[0.52, 0.580, -1.42], [0.70, 0.652, -1.40], [0.89, 0.720, -1.38]],
-      [[0.44, 0.628, -0.96], [0.68, 0.654, -0.95], [0.90, 0.674, -0.94]],
+      [[0.50, 0.460, -2.04], [0.70, 0.502, -1.97], [0.89, 0.542, -1.88]],
+      [[0.53, 0.508, -1.80], [0.71, 0.580, -1.77], [0.90, 0.648, -1.72]],
+      [[0.54, 0.576, -1.42], [0.70, 0.650, -1.40], [0.89, 0.718, -1.38]],
+      [[0.54, 0.630, -0.96], [0.72, 0.654, -0.95], [0.90, 0.674, -0.94]],
     ],
-    20,
+    22,
     12,
-    { creaseDeg: 38, uvScale: 1.5, outwardHint: [0.1, 1, 0] }
+    { creaseDeg: 46, uvScale: 1.5, outwardHint: [0.1, 1, 0] }
   );
   addSymMesh(chassis, hoodBridgeR, paintMat, true, true);
 
-  // Solid lower hood duct tray floor (textured radiator grille) nestled cleanly below center & outer hood
-  const ductFloorR = createLoftSurface(
-    [
-      [[0.16, 0.415, -1.96], [0.39, 0.425, -1.94], [0.58, 0.450, -1.90]],
-      [[0.18, 0.510, -1.44], [0.39, 0.510, -1.44], [0.58, 0.522, -1.42]],
-      [[0.24, 0.598, -1.00], [0.43, 0.604, -1.00], [0.60, 0.610, -1.00]],
-    ],
-    14,
-    8,
-    { creaseDeg: 30, uvScale: 3.4, outwardHint: [0, 1, -0.15] }
+  // Single restrained, functional recessed dark radiator outlet vent centered ahead of windshield cowl
+  const hoodVentRecess = new THREE.Mesh(
+    new RoundedBoxGeometry(0.62, 0.018, 0.24, 2, 0.008),
+    grilleMat
   );
-  addSymMesh(chassis, ductFloorR, grilleMat);
+  hoodVentRecess.position.set(0, 0.606, -1.20);
+  hoodVentRecess.rotation.x = -0.15;
+  chassis.add(hoodVentRecess);
 
-  // Dark inner hood valley pan sealing underneath hood extractor ducts
-  // NOTE: In right-handed Three.js, NEGATIVE rotation.x tilts -Z (front) DOWNWARD along the nose slope!
-  const hoodUnderPan = new THREE.Mesh(
-    new RoundedBoxGeometry(1.18, 0.04, 1.00, 1, 0.01),
-    matteWellMat
+  const hoodVentTrim = new THREE.Mesh(
+    new RoundedBoxGeometry(0.68, 0.014, 0.036, 2, 0.005),
+    glossBlackMat
   );
-  hoodUnderPan.position.set(0, 0.495, -1.44);
-  hoodUnderPan.rotation.x = -0.19;
-  chassis.add(hoodUnderPan);
+  hoodVentTrim.position.set(0, 0.622, -1.07);
+  hoodVentTrim.rotation.x = -0.14;
+  chassis.add(hoodVentTrim);
 
-  // Sleek recessed 2x2 twill carbon-fibre hood extractor surrounds & angled aero vanes!
-  [-1, 1].forEach((side) => {
-    const sideFrameOuter = new THREE.Mesh(
-      new RoundedBoxGeometry(0.064, 0.022, 0.78, 2, 0.007),
-      carbonMat
-    );
-    sideFrameOuter.position.set(side * 0.555, 0.548, -1.44);
-    sideFrameOuter.rotation.x = -0.18;
-    sideFrameOuter.rotation.y = side * -0.05;
-    chassis.add(sideFrameOuter);
-
-    const sideFrameInner = new THREE.Mesh(
-      new RoundedBoxGeometry(0.052, 0.020, 0.76, 2, 0.006),
-      carbonMat
-    );
-    sideFrameInner.position.set(side * 0.215, 0.538, -1.44);
-    sideFrameInner.rotation.x = -0.18;
-    sideFrameInner.rotation.y = side * -0.02;
-    chassis.add(sideFrameInner);
-
-    // Three sleek recessed carbon extractor louvers spanning across the center-side duct
-    for (let k = 0; k < 3; k++) {
-      const zOff = -1.70 + k * 0.24;
-      const yOff = 0.492 + k * 0.044;
-      const louver = new THREE.Mesh(
-        new RoundedBoxGeometry(0.32, 0.014, 0.052, 2, 0.004),
-        carbonMat
-      );
-      louver.position.set(side * 0.385, yOff, zOff);
-      louver.rotation.x = -0.34;
-      louver.rotation.y = side * -0.08;
-      chassis.add(louver);
-    }
-
-    // Center carbon cowl panel flush ahead of windshield
-    const cowlWing = new THREE.Mesh(
-      new RoundedBoxGeometry(0.46, 0.022, 0.18, 2, 0.006),
-      carbonMat
-    );
-    cowlWing.position.set(side * 0.33, 0.625, -0.96);
-    cowlWing.rotation.x = -0.12;
-    cowlWing.rotation.y = side * -0.08;
-    chassis.add(cowlWing);
-
-    // Signature thin crimson fender brow slash vent behind Y-LED headlight
-    chassis.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 0.80, 0.578, -1.66],
-            [side * 0.84, 0.628, -1.48],
-            [side * 0.86, 0.662, -1.32],
-          ],
-          0.007,
-          0.007,
-          10,
-          6
-        ),
-        redAccentMat
-      )
-    );
-  });
-
-  // Signature crimson illuminated edge strip along central hood heat-extractor mouth!
-  const hoodRedStrip = new THREE.Mesh(
-    new RoundedBoxGeometry(0.34, 0.014, 0.028, 2, 0.004),
-    redAccentMat
+  // Clean flush dark satin wiper cowl strip meeting bottom edge of windshield
+  const cowlStrip = new THREE.Mesh(
+    new RoundedBoxGeometry(1.44, 0.020, 0.14, 2, 0.006),
+    glossBlackMat
   );
-  hoodRedStrip.position.set(0, 0.498, -1.78);
-  hoodRedStrip.rotation.x = -0.22;
-  chassis.add(hoodRedStrip);
+  cowlStrip.position.set(0, 0.636, -0.97);
+  cowlStrip.rotation.x = -0.12;
+  chassis.add(cowlStrip);
 
   // Flush Velocity Strike geometric shield badge on nose spine
-  const badgePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.125), badgeMat);
-  badgePlane.position.set(0, 0.365, -2.290);
+  const badgePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.115), badgeMat);
+  badgePlane.position.set(0, 0.365, -2.285);
   badgePlane.rotation.x = -Math.PI / 2 + 0.39;
   chassis.add(badgePlane);
 
@@ -1135,173 +1058,93 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   });
 
   // ===========================================================================
-  // 4. Aggressive V-Swept Carbon Front Splitter, Corner Ducts & Diagonal Aero Vanes
+  // 4. Clean Proportionate Carbon Front Splitter & Recessed Cooling Intake
   // ===========================================================================
   const splitterGeo = createExtrudedXZ(
     [
-      [-1.08, -2.14],
-      [-0.90, -2.28],
-      [-0.46, -2.41],
-      [0.0, -2.46],
-      [0.46, -2.41],
-      [0.90, -2.28],
-      [1.08, -2.14],
-      [1.08, -1.80],
-      [-1.08, -1.80],
+      [-1.06, -2.08],
+      [-0.88, -2.22],
+      [-0.44, -2.35],
+      [0.0, -2.40],
+      [0.44, -2.35],
+      [0.88, -2.22],
+      [1.06, -2.08],
+      [1.06, -1.80],
+      [-1.06, -1.80],
     ],
-    0.030,
-    0.009,
-    2.4
+    0.024,
+    0.008,
+    5.0
   );
   const splitterMesh = new THREE.Mesh(splitterGeo, carbonMat);
-  splitterMesh.position.set(0, 0.130, 0);
+  splitterMesh.position.set(0, 0.136, 0);
   splitterMesh.castShadow = true;
   splitterMesh.receiveShadow = true;
   chassis.add(splitterMesh);
 
-  // Signature razor-sharp crimson LED pin-stripe tracing the V-swept front splitter edge!
-  chassis.add(
-    new THREE.Mesh(
-      createSweptBar(
-        [
-          [-1.085, 0.134, -2.14],
-          [-0.90, 0.134, -2.285],
-          [-0.46, 0.134, -2.415],
-          [0.0, 0.134, -2.465],
-          [0.46, 0.134, -2.415],
-          [0.90, 0.134, -2.285],
-          [1.085, 0.134, -2.14],
-        ],
-        0.0065,
-        0.0075,
-        36,
-        6
-      ),
-      redAccentMat
-    )
-  );
-
-  // Deep recessed front radiator grille mouth strictly underneath nose brow
+  // Clean recessed dark radiator cooling grille opening tucked cleanly behind nose brow
   const frontRadiator = new THREE.Mesh(
-    new THREE.BoxGeometry(1.78, 0.18, 0.08),
+    new THREE.BoxGeometry(1.52, 0.16, 0.08),
     grilleMat
   );
-  frontRadiator.position.set(0, 0.23, -2.08);
+  frontRadiator.position.set(0, 0.228, -2.01);
   chassis.add(frontRadiator);
 
-  // Subtle horizontal splitter bar + 4 recessed short vertical carbon divider fins
+  // Single clean horizontal intake trim bar + two subtle vertical support struts
   const centerBar = new THREE.Mesh(
-    new RoundedBoxGeometry(0.98, 0.018, 0.11, 2, 0.006),
-    carbonMat
+    new RoundedBoxGeometry(1.16, 0.014, 0.09, 2, 0.005),
+    glossBlackMat
   );
-  centerBar.position.set(0, 0.200, -2.25);
+  centerBar.position.set(0, 0.205, -2.20);
   chassis.add(centerBar);
 
-  [-0.34, -0.115, 0.115, 0.34].forEach((fx) => {
-    const fin = new THREE.Mesh(
+  [-0.28, 0.28].forEach((fx) => {
+    const strut = new THREE.Mesh(
       createExtrudedYZ(
         [
-          [-2.30, 0.140],
-          [-2.08, 0.140],
-          [-2.08, 0.275],
-          [-2.24, 0.260],
+          [-2.23, 0.146],
+          [-2.07, 0.146],
+          [-2.07, 0.268],
+          [-2.19, 0.258],
         ],
-        0.018,
-        0.005,
-        3.0
+        0.016,
+        0.004,
+        4.5
       ),
-      carbonMat
+      glossBlackMat
     );
-    fin.position.set(fx, 0, 0);
-    chassis.add(fin);
+    strut.position.set(fx, 0, 0);
+    chassis.add(strut);
   });
 
-  // Dramatic corner intake carbon winglets, diagonal intake ramps & painted outer cheek strakes!
+  // Subtle low-profile painted outer front bumper cheeks closing corner brake ducts cleanly
   [-1, 1].forEach((side) => {
-    // Low swept carbon front splitter endplate winglet (along Z, zero wrong rotations!)
-    const winglet = new THREE.Mesh(
+    const endTab = new THREE.Mesh(
       createExtrudedYZ(
         [
-          [-2.14, 0.140],
-          [-1.80, 0.140],
-          [-1.80, 0.295],
-          [-1.96, 0.265],
-          [-2.10, 0.185],
+          [-2.07, 0.146],
+          [-1.80, 0.146],
+          [-1.80, 0.215],
+          [-2.00, 0.185],
         ],
-        0.020,
-        0.006,
-        3.0
+        0.016,
+        0.005,
+        5.0
       ),
       carbonMat
     );
-    winglet.position.set(side * 1.072, 0, 0);
-    winglet.rotation.z = side * -0.06;
-    chassis.add(winglet);
+    endTab.position.set(side * 1.056, 0, 0);
+    chassis.add(endTab);
 
-    // Thin crimson accent pin-stripe tracing front corner winglet leading edge
-    chassis.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 1.085, 0.148, -2.11],
-            [side * 1.085, 0.258, -1.96],
-            [side * 1.080, 0.292, -1.80],
-          ],
-          0.006,
-          0.007,
-          10,
-          6
-        ),
-        redAccentMat
-      )
-    );
-
-    // Diagonal red LED accent strip inside outer front brake-duct cavity
-    chassis.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 0.68, 0.155, -2.22],
-            [side * 0.80, 0.215, -2.18],
-            [side * 0.90, 0.275, -2.12],
-          ],
-          0.0065,
-          0.007,
-          8,
-          6
-        ),
-        redAccentMat
-      )
-    );
-
-    // Bold diagonal woven-carbon intake ramp/vane sweeping from lower headlight beak down to splitter!
-    const vaneR = createLoftSurface(
-      [
-        [[0.46, 0.305, -2.28], [0.43, 0.245, -2.21], [0.42, 0.145, -2.14]],
-        [[0.68, 0.255, -2.24], [0.66, 0.200, -2.14], [0.66, 0.145, -2.06]],
-        [[0.92, 0.160, -2.16], [0.91, 0.155, -2.06], [0.90, 0.145, -1.96]],
-      ],
-      10,
-      8,
-      { creaseDeg: 32, uvScale: 2.8, outwardHint: [0.35, 0.45, -0.82] }
-    );
-    const vaneMesh = new THREE.Mesh(
-      side > 0 ? vaneR : mirrorGeometryX(vaneR),
-      carbonMat
-    );
-    vaneMesh.castShadow = true;
-    chassis.add(vaneMesh);
-
-    // Crisp flush painted outer corner cheek blade welded seamlessly into front bumper corner!
     const cheekBladeR = createLoftSurface(
       [
         [[0.94, 0.378, -1.98], [1.015, 0.365, -1.95]],
         [[0.985, 0.280, -2.06], [1.048, 0.270, -2.02]],
-        [[1.025, 0.165, -2.14], [1.072, 0.165, -2.06]],
+        [[1.020, 0.165, -2.10], [1.066, 0.165, -2.03]],
       ],
       8,
       4,
-      { creaseDeg: 34, uvScale: 1.5, outwardHint: [0.55, 0.15, -0.82] }
+      { creaseDeg: 40, uvScale: 1.5, outwardHint: [0.55, 0.15, -0.82] }
     );
     const cheekMesh = new THREE.Mesh(
       side > 0 ? cheekBladeR : mirrorGeometryX(cheekBladeR),
@@ -1449,29 +1292,28 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   roofCenter.castShadow = true;
   chassis.add(roofCenter);
 
-  // Sleek low-profile tapered woven-carbon roof air scoop (axis-safe YZ extrusion!)
+  // Clean low-profile body-color roof air intake scoop
   const roofScoop = new THREE.Mesh(
     createExtrudedYZ(
       [
-        [-0.02, 1.072],
-        [0.54, 1.005],
-        [0.44, 1.078],
-        [0.02, 1.132],
+        [0.0, 1.072],
+        [0.52, 1.008],
+        [0.44, 1.066],
+        [0.04, 1.112],
       ],
-      0.22,
+      0.19,
       0.012,
-      2.8
+      1.5
     ),
-    carbonMat
+    paintMat
   );
-  roofScoop.position.set(0, 0, 0);
   chassis.add(roofScoop);
 
-  const scoopInlet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.042, 0.04), matteWellMat);
-  scoopInlet.position.set(0, 1.106, -0.005);
+  const scoopInlet = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.032, 0.04), matteWellMat);
+  scoopInlet.position.set(0, 1.092, 0.01);
   chassis.add(scoopInlet);
 
-  // Sleek carbon A-pillars, roofline rails, side window beltline & sharp wing mirrors
+  // Clean gloss-black A-pillars, roofline rails, side window beltline & sculpted wing mirrors
   [-1, 1].forEach((side) => {
     chassis.add(
       new THREE.Mesh(
@@ -1483,12 +1325,12 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
             [side * 0.47, 1.045, 0.34],
             [side * 0.44, 0.950, 0.78],
           ],
-          0.026,
-          0.022,
+          0.024,
+          0.020,
           24,
           8
         ),
-        carbonMat
+        glossBlackMat
       )
     );
 
@@ -1500,8 +1342,8 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
             [side * 0.74, 0.715, -0.18],
             [side * 0.68, 0.755, 0.42],
           ],
-          0.016,
-          0.014,
+          0.015,
+          0.013,
           14,
           8
         ),
@@ -1509,7 +1351,7 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
       )
     );
 
-    // Swept carbon mirror stalk + sleek electric-blue mirror blade
+    // Swept satin-black mirror stalk + sleek electric-blue mirror blade
     chassis.add(
       new THREE.Mesh(
         createSweptBar(
@@ -1518,12 +1360,12 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
             [side * 0.98, 0.760, -0.54],
             [side * 1.08, 0.782, -0.50],
           ],
-          0.014,
-          0.020,
+          0.013,
+          0.018,
           10,
           8
         ),
-        carbonMat
+        glossBlackMat
       )
     );
     const mirrorCap = new THREE.Mesh(
@@ -1545,19 +1387,18 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   });
 
   // ===========================================================================
-  // 7. Sculpted Angled Side Doors, Seamless Carbon Intake Throat & Side Skirts
+  // 7. Smooth Sculpted Doors, Functional Body-Color Side Intakes & Clean Skirts
   // ===========================================================================
-  // Dramatic Lamborghini-style swept door panel raking back cleanly into the sculpted intake!
   const doorSkinR = createLoftSurface(
     [
-      [[0.85, 0.672, -0.96], [1.04, 0.560, -0.96], [1.055, 0.19, -0.96]],
+      [[0.84, 0.672, -1.02], [1.045, 0.560, -1.01], [1.06, 0.19, -1.00]],
       [[0.82, 0.694, -0.44], [0.955, 0.520, -0.46], [0.995, 0.18, -0.45]],
       [[0.785, 0.718, 0.04], [0.875, 0.510, 0.06], [0.935, 0.175, -0.02]],
       [[0.735, 0.758, 0.50], [0.76, 0.515, 0.44], [0.80, 0.185, 0.16]],
     ],
-    20,
-    12,
-    { creaseDeg: 40, uvScale: 1.5, outwardHint: [1, 0.15, 0] }
+    22,
+    14,
+    { creaseDeg: 48, uvScale: 1.5, outwardHint: [1, 0.15, 0] }
   );
   addSymMesh(chassis, doorSkinR, paintMat, true, true);
 
@@ -1571,68 +1412,47 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
     ],
     14,
     4,
-    { creaseDeg: 35, uvScale: 1.5, outwardHint: [0.3, 1, 0] }
+    { creaseDeg: 42, uvScale: 1.5, outwardHint: [0.3, 1, 0] }
   );
   addSymMesh(chassis, doorSillR, paintMat, true, true);
 
-  // Deep angular side air intake with SOLID sculpted carbon scoop throat (no floating gaps/tubes!)
+  // Integrated body-color side air intake duct + clean low-profile satin carbon side skirt
   [-1, 1].forEach((side) => {
-    // Deep matte honeycomb radiator backing wall sealing intake cavity completely
     const sideRad = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.56, 0.88),
+      new THREE.BoxGeometry(0.14, 0.54, 0.84),
       grilleMat
     );
     sideRad.position.set(side * 0.77, 0.46, 0.54);
     sideRad.rotation.y = side * 0.06;
     chassis.add(sideRad);
 
-    // Solid sculpted carbon outer scoop shroud wall wrapping smoothly onto rear fender edge!
+    // Body-painted sculpted outer scoop fairing blending seamlessly into rear fender haunch
     const scoopWallR = createLoftSurface(
       [
         [[0.80, 0.17, 0.16], [0.96, 0.17, 0.24], [1.08, 0.18, 0.60], [1.115, 0.22, 0.96]],
         [[0.78, 0.46, 0.34], [0.94, 0.46, 0.46], [1.07, 0.47, 0.76], [1.120, 0.48, 0.98]],
         [[0.72, 0.76, 0.48], [0.88, 0.78, 0.60], [1.01, 0.79, 0.80], [1.07, 0.78, 0.99]],
       ],
-      14,
-      14,
-      { creaseDeg: 36, uvScale: 2.6, outwardHint: [0.82, 0.15, -0.55] }
+      18,
+      16,
+      { creaseDeg: 72, uvScale: 1.5, outwardHint: [0.82, 0.15, -0.55] }
     );
     const scoopMesh = new THREE.Mesh(
       side > 0 ? scoopWallR : mirrorGeometryX(scoopWallR),
-      carbonMat
+      paintMat
     );
     scoopMesh.castShadow = true;
+    scoopMesh.receiveShadow = true;
     chassis.add(scoopMesh);
 
-    // Signature twin glowing crimson gill slats visible directly inside the open side intake mouth!
-    [0.0, 0.11].forEach((off, gi) => {
-      chassis.add(
-        new THREE.Mesh(
-          createSweptBar(
-            [
-              [side * (0.96 - gi * 0.03), 0.28, 0.44 + off],
-              [side * (0.95 - gi * 0.03), 0.48, 0.49 + off],
-              [side * (0.93 - gi * 0.03), 0.68, 0.44 + off],
-            ],
-            0.0085,
-            0.0095,
-            10,
-            6
-          ),
-          redAccentMat
-        )
-      );
-    });
-
-    // Upper carbon brow lip bridging door rear crease smoothly over top of side intake into rear haunch!
     const browR = createLoftSurface(
       [
         [[0.66, 0.78, 0.44], [0.80, 0.80, 0.56], [0.96, 0.81, 0.74], [1.07, 0.79, 0.94]],
         [[0.62, 0.79, 0.68], [0.76, 0.82, 0.78], [0.92, 0.83, 0.92], [1.06, 0.81, 1.06]],
       ],
-      10,
       12,
-      { creaseDeg: 36, uvScale: 1.5, outwardHint: [0.25, 0.96, 0] }
+      12,
+      { creaseDeg: 46, uvScale: 1.5, outwardHint: [0.25, 0.96, 0] }
     );
     const browMesh = new THREE.Mesh(
       side > 0 ? browR : mirrorGeometryX(browR),
@@ -1641,109 +1461,37 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
     browMesh.castShadow = true;
     chassis.add(browMesh);
 
-    // Sleek diagonal carbon aero splitter vane recessed tightly INSIDE intake mouth!
+    // Single subtle satin-black horizontal splitter vane tucked strictly INSIDE intake cavity
     const intVane = new THREE.Mesh(
       createExtrudedYZ(
         [
-          [0.34, 0.41],
-          [0.84, 0.55],
-          [0.84, 0.58],
-          [0.34, 0.44],
+          [0.36, 0.44],
+          [0.64, 0.465],
+          [0.64, 0.49],
+          [0.36, 0.465],
         ],
-        0.16,
-        0.006,
-        2.8
+        0.10,
+        0.004,
+        5.0
       ),
-      carbonMat
+      glossBlackMat
     );
-    intVane.position.set(side * 0.90, 0, 0);
+    intVane.position.set(side * 0.79, 0, 0);
     chassis.add(intVane);
 
-    // Longitudinal full-length woven carbon aero side skirt blade in XZ plane
+    // Clean continuous low-profile satin carbon side skirt between wheel arches
     const skirtGeo = createExtrudedXZ(
       side > 0
-        ? [[0.76, -0.96], [1.10, -0.94], [1.13, 0.94], [0.76, 0.96]]
-        : [[-1.10, -0.94], [-0.76, -0.96], [-0.76, 0.96], [-1.13, 0.94]],
-      0.036,
-      0.009,
-      2.4
+        ? [[0.76, -0.96], [1.09, -0.94], [1.115, 0.94], [0.76, 0.96]]
+        : [[-1.09, -0.94], [-0.76, -0.96], [-0.76, 0.96], [-1.115, 0.94]],
+      0.032,
+      0.008,
+      5.0
     );
     const skirt = new THREE.Mesh(skirtGeo, carbonMat);
-    skirt.position.set(0, 0.135, 0);
+    skirt.position.set(0, 0.138, 0);
     skirt.castShadow = true;
     chassis.add(skirt);
-
-    // Sleek upturned rear side-skirt winglet fin hugging flush onto skirt edge ahead of rear wheel
-    const skirtFinRear = new THREE.Mesh(
-      createExtrudedYZ(
-        [
-          [0.54, 0.145],
-          [0.92, 0.145],
-          [0.91, 0.305],
-          [0.68, 0.235],
-          [0.54, 0.180],
-        ],
-        0.022,
-        0.006,
-        2.8
-      ),
-      carbonMat
-    );
-    skirtFinRear.position.set(side * 1.118, 0, 0);
-    skirtFinRear.rotation.z = side * -0.06;
-    chassis.add(skirtFinRear);
-
-    // Compact front side-skirt strake just behind front wheel
-    const skirtFinFront = new THREE.Mesh(
-      createExtrudedYZ(
-        [
-          [-0.94, 0.145],
-          [-0.72, 0.145],
-          [-0.74, 0.230],
-          [-0.94, 0.190],
-        ],
-        0.020,
-        0.005,
-        2.8
-      ),
-      carbonMat
-    );
-    skirtFinFront.position.set(side * 1.092, 0, 0);
-    chassis.add(skirtFinFront);
-
-    // Signature crisp crimson LED pin-stripe along outer carbon side skirt & winglet edge!
-    chassis.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 1.102, 0.140, -0.94],
-            [side * 1.118, 0.140, 0.0],
-            [side * 1.132, 0.140, 0.92],
-          ],
-          0.006,
-          0.007,
-          16,
-          6
-        ),
-        redAccentMat
-      )
-    );
-    chassis.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 1.130, 0.150, 0.56],
-            [side * 1.128, 0.242, 0.70],
-            [side * 1.125, 0.302, 0.90],
-          ],
-          0.0055,
-          0.006,
-          8,
-          6
-        ),
-        redAccentMat
-      )
-    );
   });
 
   // ===========================================================================
@@ -1843,34 +1591,17 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
     chassis.add(plenum);
   });
 
-  // 6 sleek angled woven-carbon louvers down the rear engine bay
-  for (let i = 0; i < 6; i++) {
-    const w = 0.86 - i * 0.032;
+  // 4 clean flush satin-dark cooling louvers across the rear engine bay
+  for (let i = 0; i < 4; i++) {
+    const w = 0.84 - i * 0.036;
     const louver = new THREE.Mesh(
-      new RoundedBoxGeometry(w, 0.016, 0.085, 2, 0.005),
-      carbonMat
+      new RoundedBoxGeometry(w, 0.015, 0.095, 2, 0.005),
+      glossBlackMat
     );
-    louver.position.set(0, 0.860 - i * 0.022, 0.88 + i * 0.16);
-    louver.rotation.x = 0.28;
+    louver.position.set(0, 0.848 - i * 0.028, 0.94 + i * 0.24);
+    louver.rotation.x = 0.22;
     chassis.add(louver);
   }
-
-  // Sleek low-profile central carbon aero dorsal spine fin tapering smoothly down engine deck
-  const dorsalFin = new THREE.Mesh(
-    createExtrudedYZ(
-      [
-        [0.52, 0.960],
-        [1.92, 0.785],
-        [1.82, 0.840],
-        [0.52, 1.045],
-      ],
-      0.022,
-      0.006,
-      2.8
-    ),
-    carbonMat
-  );
-  chassis.add(dorsalFin);
 
   // Full-width sculpted painted upper rear trailing deck lip
   const rearDeckGeo = createLoftSurface(
@@ -2041,29 +1772,29 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
     chassis.add(nozzleGroup);
   });
 
-  // Sculpted carbon rear diffuser + 6 slim tapered ground-effect strakes + recessed F1 rain light
-  const diffuserDeck = new THREE.Mesh(new RoundedBoxGeometry(1.78, 0.044, 0.68, 3, 0.015), carbonMat);
+  // Balanced satin-carbon rear diffuser + 4 cleanly spaced tapered strakes + recessed F1 rain light
+  const diffuserDeck = new THREE.Mesh(new RoundedBoxGeometry(1.76, 0.042, 0.66, 3, 0.014), carbonMat);
   diffuserDeck.position.set(0, 0.25, 2.05);
   diffuserDeck.rotation.x = -0.25;
   diffuserDeck.castShadow = true;
   chassis.add(diffuserDeck);
 
-  const diffuserFrame = new THREE.Mesh(new RoundedBoxGeometry(1.86, 0.034, 0.22, 2, 0.010), carbonMat);
-  diffuserFrame.position.set(0, 0.355, 2.28);
+  const diffuserFrame = new THREE.Mesh(new RoundedBoxGeometry(1.84, 0.030, 0.20, 2, 0.010), carbonMat);
+  diffuserFrame.position.set(0, 0.352, 2.28);
   chassis.add(diffuserFrame);
 
-  [-0.78, -0.50, -0.24, 0.24, 0.50, 0.78].forEach((fx) => {
+  [-0.68, -0.26, 0.26, 0.68].forEach((fx) => {
     const fin = new THREE.Mesh(
       createExtrudedYZ(
         [
-          [1.88, 0.145],
-          [2.32, 0.265],
-          [2.30, 0.355],
-          [1.88, 0.215],
+          [1.90, 0.155],
+          [2.30, 0.262],
+          [2.28, 0.348],
+          [1.90, 0.215],
         ],
         0.020,
         0.005,
-        2.8
+        5.0
       ),
       carbonMat
     );
@@ -2071,10 +1802,10 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
     chassis.add(fin);
   });
 
-  // Recessed triangular F1 rain light mounted inside center diffuser housing (never floating!)
+  // Recessed triangular F1 rain light mounted inside center diffuser housing
   const rainBacking = new THREE.Mesh(
-    new RoundedBoxGeometry(0.16, 0.12, 0.08, 2, 0.015),
-    carbonMat
+    new RoundedBoxGeometry(0.15, 0.11, 0.08, 2, 0.014),
+    glossBlackMat
   );
   rainBacking.position.set(0, 0.285, 2.27);
   chassis.add(rainBacking);
@@ -2082,91 +1813,66 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   const rainLight = new THREE.Mesh(
     createExtrudedXY(
       [
-        [-0.044, 0.325],
-        [0.044, 0.325],
-        [0.0, 0.250],
+        [-0.040, 0.320],
+        [0.040, 0.320],
+        [0.0, 0.255],
       ],
-      0.024,
-      0.005,
+      0.022,
+      0.004,
       1.0
     ),
     tailLedMat
   );
-  rainLight.position.set(0, 0, 2.312);
+  rainLight.position.set(0, 0, 2.310);
   chassis.add(rainLight);
 
-  // Sleek low-profile high-mount carbon rear wing matching reference silhouette!
+  // Proportionate, clean carbon-fibre rear wing (no stripes or neon outlines)
   const spoiler = new THREE.Group();
   spoiler.name = 'spoiler';
   spoiler.position.set(0, 0.89, 2.00);
 
-  const mainWing = new THREE.Mesh(createWingAirfoilGeometry(2.02), carbonMat);
-  mainWing.position.set(0, 0.16, 0.08);
-  mainWing.rotation.x = -0.10;
+  const mainWing = new THREE.Mesh(createWingAirfoilGeometry(1.94), carbonMat);
+  mainWing.position.set(0, 0.13, 0.08);
+  mainWing.rotation.x = -0.09;
   mainWing.castShadow = true;
   spoiler.add(mainWing);
 
-  // Sculpted angled swept trapezoidal carbon endplates (zero barn doors!)
   [-1, 1].forEach((side) => {
     const endplate = new THREE.Mesh(
       createExtrudedYZ(
         [
-          [-0.14, 0.05],
-          [0.24, 0.08],
-          [0.34, 0.25],
-          [0.06, 0.26],
-          [-0.10, 0.17],
+          [-0.12, 0.055],
+          [0.24, 0.085],
+          [0.30, 0.215],
+          [0.04, 0.220],
+          [-0.10, 0.155],
         ],
-        0.022,
-        0.006,
-        2.8
+        0.018,
+        0.005,
+        5.0
       ),
       carbonMat
     );
-    endplate.position.set(side * 1.012, 0, 0);
-    endplate.rotation.z = side * -0.08;
+    endplate.position.set(side * 0.972, 0, 0);
     endplate.castShadow = true;
     spoiler.add(endplate);
-
-    const stripe = new THREE.Mesh(new RoundedBoxGeometry(0.028, 0.016, 0.28, 2, 0.005), paintMat);
-    stripe.position.set(side * 1.022, 0.19, 0.10);
-    stripe.rotation.x = -0.08;
-    spoiler.add(stripe);
-
-    // Glowing crimson accent tracing outer trailing/lower edge of rear carbon wing endplate!
-    spoiler.add(
-      new THREE.Mesh(
-        createSweptBar(
-          [
-            [side * 1.026, 0.056, -0.12],
-            [side * 1.026, 0.084, 0.23],
-            [side * 1.026, 0.246, 0.33],
-          ],
-          0.006,
-          0.007,
-          12,
-          6
-        ),
-        redAccentMat
-      )
-    );
   });
 
-  // Swept tapered swan-neck / pedestal carbon pylons anchored deeply inside engine deck valley!
+  // Clean dark-anodized swept aluminum wing pylons anchored inside rear engine deck
   const pylonGeo = createExtrudedYZ(
     [
-      [-0.26, -0.22],
-      [-0.04, -0.22],
-      [0.14, 0.17],
-      [0.02, 0.18],
+      [-0.24, -0.22],
+      [-0.05, -0.22],
+      [0.12, 0.14],
+      [0.01, 0.15],
       [-0.12, -0.02],
     ],
-    0.030,
-    0.007,
-    2.8
+    0.026,
+    0.006,
+    4.5
   );
   [-0.36, 0.36].forEach((px) => {
-    const pylon = new THREE.Mesh(pylonGeo, carbonMat);
+    const pylon = new THREE.Mesh(pylonGeo, glossBlackMat);
     pylon.position.set(px, 0, 0);
     pylon.castShadow = true;
     spoiler.add(pylon);
@@ -2174,204 +1880,108 @@ export function buildHypercarModel(tex: CarTextureSet = {}): THREE.Group {
   chassis.add(spoiler);
 
   // ===========================================================================
-  // 10. DUAL HEAVY SINGLE-BORE HOOD AUTOCANNONS (Exact Reference Match!)
-  //     - Fixed integrated carbon mounting cradles welded onto hood shoulders
-  //       with dual glowing red vent slits directly behind each headlight
-  //     - Recoiling chunky gunmetal/carbon receiver housings + red status strips
-  //     - Thick fluted single-bore barrels + slotted muzzle brakes
-  //     - Elevated/spaced symmetrically so BOTH read clearly from chase & front!
+  // 10. SIMPLIFIED DUAL FRONT-MOUNTED GUNMETAL AUTOCANNONS
+  //     Clean machined mounting pedestals flush with the hood shoulders,
+  //     streamlined dark gunmetal receivers & single smooth barrels (no clutter/LEDs).
   // ===========================================================================
   const buildHeavyCannonAssembly = (
     name: string,
     muzzleName: string,
-    x: number,
-    side: number
+    x: number
   ) => {
-    // 1. Fixed sculpted carbon hood mounting cradle / recoil sled (does NOT recoil!)
+    // 1. Clean low-profile flush mounting bracket recessed straight into hood shoulder
     const cradle = new THREE.Group();
-    cradle.position.set(x, 0.590, -1.32);
+    cradle.position.set(x, 0.598, -1.24);
 
-    // Sloped flush carbon base pad embedded straight into hood shoulder deck
-    const basePad = new THREE.Mesh(
-      new RoundedBoxGeometry(0.24, 0.072, 0.72, 3, 0.020),
-      carbonMat
+    const baseMount = new THREE.Mesh(
+      new RoundedBoxGeometry(0.132, 0.048, 0.28, 3, 0.016),
+      glossBlackMat
     );
-    basePad.rotation.x = -0.17;
-    basePad.position.set(0, -0.012, -0.04);
-    basePad.castShadow = true;
-    cradle.add(basePad);
+    baseMount.rotation.x = -0.16;
+    baseMount.position.set(0, -0.016, 0.02);
+    baseMount.castShadow = true;
+    cradle.add(baseMount);
 
-    // Side carbon armor cheek rails cradling the upper heavy cannon housing
-    [-0.095, 0.095].forEach((ox) => {
-      const cheek = new THREE.Mesh(
-        new RoundedBoxGeometry(0.032, 0.075, 0.44, 2, 0.009),
-        carbonMat
-      );
-      cheek.position.set(ox, 0.046, 0.06);
-      cradle.add(cheek);
-    });
-
-    // Twin front recessed glowing crimson vent strips embedded in the cradle apron (signature detail!)
-    const apronLight = new THREE.Mesh(
-      new RoundedBoxGeometry(0.145, 0.016, 0.055, 2, 0.005),
-      redAccentMat
+    const pivotPin = new THREE.Mesh(
+      new RoundedBoxGeometry(0.082, 0.068, 0.16, 2, 0.010),
+      gunMetalMat
     );
-    apronLight.position.set(0, 0.002, -0.355);
-    apronLight.rotation.x = -0.26;
-    cradle.add(apronLight);
-
-    const apronSlot2 = new THREE.Mesh(
-      new RoundedBoxGeometry(0.11, 0.012, 0.042, 2, 0.004),
-      redAccentMat
-    );
-    apronSlot2.position.set(0, 0.038, -0.245);
-    apronSlot2.rotation.x = -0.22;
-    cradle.add(apronSlot2);
+    pivotPin.position.set(0, 0.024, 0.02);
+    cradle.add(pivotPin);
 
     chassis.add(cradle);
 
-    // 2. Recoiling heavy autocannon upper assembly (exact name & z=-1.24 baseline for PlayerCar!)
+    // 2. Clean recoiling single-bore dark gunmetal autocannon (preserves z=-1.24 baseline!)
     const gun = new THREE.Group();
     gun.name = name;
-    gun.position.set(x, 0.720, -1.24);
+    gun.position.set(x, 0.668, -1.24);
 
-    // Twin heavy hydraulic steel recoil struts seating receiver directly onto cradle
-    [-0.052, 0.052].forEach((sx) => {
-      const strut = new THREE.Mesh(
-        new RoundedBoxGeometry(0.028, 0.13, 0.24, 2, 0.006),
-        gunMetalMat
-      );
-      strut.position.set(sx, -0.075, -0.02);
-      gun.add(strut);
-    });
-
-    // Chunky armored main cylindrical gunmetal receiver drum
+    // Streamlined chamfered cylindrical receiver housing
     const receiverCore = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.064, 0.070, 0.36, 20).rotateX(Math.PI / 2),
+      new THREE.CylinderGeometry(0.048, 0.052, 0.34, 24).rotateX(Math.PI / 2),
       gunMetalMat
     );
     receiverCore.castShadow = true;
     gun.add(receiverCore);
 
-    // Top & outer-flank beveled carbon-fibre receiver armor cowls
-    const topArmor = new THREE.Mesh(
-      new RoundedBoxGeometry(0.118, 0.042, 0.32, 2, 0.012),
-      carbonMat
-    );
-    topArmor.position.set(0, 0.058, 0.02);
-    topArmor.castShadow = true;
-    gun.add(topArmor);
-
-    const sideArmor = new THREE.Mesh(
-      new RoundedBoxGeometry(0.162, 0.074, 0.26, 2, 0.014),
+    // Minimal rear breech end-cap & subtle top machined rail
+    const breechCap = new THREE.Mesh(
+      new RoundedBoxGeometry(0.092, 0.078, 0.06, 2, 0.014),
       gunMetalMat
     );
-    sideArmor.position.set(0, 0.002, 0.04);
-    gun.add(sideArmor);
-
-    // Machined metallic clamping collars around the receiver housing
-    [-0.14, -0.02, 0.11].forEach((cz) => {
-      const clamp = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.075, 0.075, 0.026, 20).rotateX(Math.PI / 2),
-        titaniumMat
-      );
-      clamp.position.set(0, 0, cz);
-      gun.add(clamp);
-    });
-
-    // Rear power/ammo breech cap visible directly from rear chase camera!
-    const breechCap = new THREE.Mesh(
-      new RoundedBoxGeometry(0.112, 0.098, 0.065, 2, 0.016),
-      carbonMat
-    );
-    breechCap.position.set(0, 0.006, 0.195);
+    breechCap.position.set(0, 0.002, 0.17);
     gun.add(breechCap);
 
-    // Small glowing crimson indicator strips on outer receiver flank & rear breech cap!
-    const sideLed = new THREE.Mesh(
-      new RoundedBoxGeometry(0.014, 0.022, 0.11, 2, 0.004),
-      redAccentMat
+    const topRail = new THREE.Mesh(
+      new RoundedBoxGeometry(0.068, 0.024, 0.24, 2, 0.008),
+      titaniumMat
     );
-    sideLed.position.set(side * 0.084, 0.012, 0.04);
-    gun.add(sideLed);
+    topRail.position.set(0, 0.044, 0.01);
+    gun.add(topRail);
 
-    const rearLed = new THREE.Mesh(
-      new RoundedBoxGeometry(0.088, 0.022, 0.016, 2, 0.004),
-      redAccentMat
-    );
-    rearLed.position.set(0, 0.024, 0.228);
-    gun.add(rearLed);
-
-    // Heavy stepped single-bore fluted gunmetal cannon barrel pointing strictly forward (-Z)
+    // Single stepped barrel shroud / cooling collar
     const coolingSleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.050, 0.056, 0.22, 20).rotateX(Math.PI / 2),
+      new THREE.CylinderGeometry(0.036, 0.041, 0.20, 20).rotateX(Math.PI / 2),
       gunMetalMat
     );
-    coolingSleeve.position.set(0, -0.002, -0.28);
+    coolingSleeve.position.set(0, 0, -0.25);
     coolingSleeve.castShadow = true;
     gun.add(coolingSleeve);
 
-    // Mid-barrel machined collar ring
-    const barrelRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.055, 0.026, 20).rotateX(Math.PI / 2),
-      titaniumMat
-    );
-    barrelRing.position.set(0, -0.002, -0.39);
-    gun.add(barrelRing);
-
-    // Main heavy forward gun barrel
+    // Clean smooth forward gun barrel pointing parallel along longitudinal axis (-Z)
     const mainBarrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.040, 0.044, 0.42, 20).rotateX(Math.PI / 2),
+      new THREE.CylinderGeometry(0.029, 0.031, 0.42, 20).rotateX(Math.PI / 2),
       gunMetalMat
     );
-    mainBarrel.position.set(0, -0.002, -0.58);
+    mainBarrel.position.set(0, 0, -0.54);
     mainBarrel.castShadow = true;
     gun.add(mainBarrel);
 
-    // Subtle longitudinal machined steel barrel ribs (fluting detail!)
-    for (let r = 0; r < 4; r++) {
-      const a = (r / 4) * Math.PI * 2 + Math.PI / 4;
-      const rib = new THREE.Mesh(
-        new THREE.BoxGeometry(0.011, 0.011, 0.34),
-        titaniumMat
-      );
-      rib.position.set(Math.cos(a) * 0.040, Math.sin(a) * 0.040 - 0.002, -0.56);
-      rib.rotation.z = a;
-      gun.add(rib);
-    }
-
-    // Chunky chamfered slotted muzzle brake with machined titanium front rim & deep hollow bore
+    // Crisp recessed muzzle tip & dark hollow bore
     const muzzleBrake = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.048, 0.095, 18).rotateX(Math.PI / 2),
-      gunMetalMat
-    );
-    muzzleBrake.position.set(0, -0.002, -0.805);
-    gun.add(muzzleBrake);
-
-    const muzzleLip = new THREE.Mesh(
-      new THREE.TorusGeometry(0.042, 0.0085, 8, 20),
+      new THREE.CylinderGeometry(0.035, 0.033, 0.075, 20).rotateX(Math.PI / 2),
       titaniumMat
     );
-    muzzleLip.position.set(0, -0.002, -0.852);
-    gun.add(muzzleLip);
+    muzzleBrake.position.set(0, 0, -0.76);
+    gun.add(muzzleBrake);
 
     const borePlug = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.032, 0.06, 16).rotateX(Math.PI / 2),
+      new THREE.CylinderGeometry(0.023, 0.023, 0.05, 16).rotateX(Math.PI / 2),
       matteWellMat
     );
-    borePlug.position.set(0, -0.002, -0.835);
+    borePlug.position.set(0, 0, -0.78);
     gun.add(borePlug);
 
     const muzzle = new THREE.Object3D();
     muzzle.name = muzzleName;
-    muzzle.position.set(0, -0.002, -0.885);
+    muzzle.position.set(0, 0, -0.825);
     gun.add(muzzle);
 
     chassis.add(gun);
   };
 
-  buildHeavyCannonAssembly('gun_left', 'muzzle_left', -0.68, -1);
-  buildHeavyCannonAssembly('gun_right', 'muzzle_right', 0.68, 1);
+  buildHeavyCannonAssembly('gun_left', 'muzzle_left', -0.62);
+  buildHeavyCannonAssembly('gun_right', 'muzzle_right', 0.62);
 
   // ===========================================================================
   // 11. Concave Forged Split-5 Y-Spoke Wheels (Strictly Inside Rim!), Rotors & RED Calipers

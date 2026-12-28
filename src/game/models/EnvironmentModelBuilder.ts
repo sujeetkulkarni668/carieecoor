@@ -142,15 +142,15 @@ export function buildBuildingModel(
     map: tex.coolFacadeMap ?? null,
     emissive: new THREE.Color(0xffdfa8),
     emissiveMap: tex.facadeEmissiveMap ?? null,
-    emissiveIntensity: 0.34,
+    emissiveIntensity: 0.32,
     roughnessMap: tex.facadeRoughnessMap ?? null,
     normalMap: tex.facadeNormal ?? null,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.34,
-    metalness: 0.28,
-    clearcoat: 0.38,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 0.92,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+    roughness: 0.38,
+    metalness: 0.24,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 0.75,
   });
 
   const warmGlassMat = new THREE.MeshStandardMaterial({
@@ -158,35 +158,35 @@ export function buildBuildingModel(
     map: tex.warmFacadeMap ?? null,
     emissive: new THREE.Color(0xffd79e),
     emissiveMap: tex.facadeEmissiveMap ?? null,
-    emissiveIntensity: 0.36,
+    emissiveIntensity: 0.34,
     roughnessMap: tex.facadeRoughnessMap ?? null,
     normalMap: tex.facadeNormal ?? null,
-    normalScale: new THREE.Vector2(0.38, 0.38),
-    roughness: 0.34,
-    metalness: 0.24,
-    envMapIntensity: 1.0,
+    normalScale: new THREE.Vector2(0.16, 0.16),
+    roughness: 0.38,
+    metalness: 0.20,
+    envMapIntensity: 0.82,
   });
 
-  // Textured warm-lit recessed glass storefront lobby (NO flat solid beige rectangle!)
+  // Textured warm-lit recessed glass storefront lobby (smooth sheen, zero sparkle)
   const lobbyMat = new THREE.MeshPhysicalMaterial({
     color: 0x3b424c,
     map: tex.warmFacadeMap ?? null,
     emissive: new THREE.Color(0xffc982),
     emissiveMap: tex.facadeEmissiveMap ?? null,
-    emissiveIntensity: 0.72,
+    emissiveIntensity: 0.65,
     roughnessMap: tex.facadeRoughnessMap ?? null,
     normalMap: tex.facadeNormal ?? null,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.18,
-    metalness: 0.35,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.10,
+    normalScale: new THREE.Vector2(0.22, 0.22),
+    roughness: 0.26,
+    metalness: 0.28,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.22,
   });
 
   const beaconMat = new THREE.MeshStandardMaterial({
     color: 0xff3b2f,
     emissive: new THREE.Color(0xff2214),
-    emissiveIntensity: 2.8,
+    emissiveIntensity: 1.6,
   });
 
   if (style === 'glass_tower') {

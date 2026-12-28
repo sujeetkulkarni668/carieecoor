@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AssetManager } from './AssetManager';
 import {
   buildHypercarModel,
@@ -187,18 +188,18 @@ export class PlayerCar {
         switch (mat.name) {
           case 'HypercarPaintBlue': {
             const p = mat as THREE.MeshPhysicalMaterial;
-            p.color.setHex(0x0c59f0);
-            p.metalness = 0.66;
-            p.roughness = 0.18;
+            p.color.setHex(0x0944c4);
+            p.metalness = 0.68;
+            p.roughness = 0.25;
             p.normalMap = carTex.flakeNormal ?? assets.textures.flakeNormal;
-            p.normalScale = new THREE.Vector2(0.018, 0.018);
-            p.clearcoat = 1.0;
-            p.clearcoatRoughness = 0.078;
+            p.normalScale = new THREE.Vector2(0.012, 0.012);
+            p.clearcoat = 0.90;
+            p.clearcoatRoughness = 0.135;
             p.clearcoatRoughnessMap = assets.textures.clearcoatRoughness;
-            p.ior = 1.54;
-            p.reflectivity = 0.94;
-            p.envMapIntensity = 1.15;
-            p.iridescence = 0.06;
+            p.ior = 1.50;
+            p.reflectivity = 0.86;
+            p.envMapIntensity = 0.78;
+            p.iridescence = 0.02;
             p.iridescenceIOR = 1.38;
             p.needsUpdate = true;
             break;
@@ -206,30 +207,86 @@ export class PlayerCar {
           case 'HypercarCarbon': {
             const p = mat as THREE.MeshPhysicalMaterial;
             if (carTex.carbonMap) {
-              p.color.setHex(0x7c8490);
+              p.color.setHex(0x525760);
               p.map = carTex.carbonMap;
             }
             p.normalMap = carTex.carbonNormal ?? assets.textures.carbonNormal;
-            p.normalScale = new THREE.Vector2(0.42, 0.42);
+            p.normalScale = new THREE.Vector2(0.22, 0.22);
             if (carTex.carbonRoughness) p.roughnessMap = carTex.carbonRoughness;
-            p.metalness = 0.18;
-            p.roughness = 0.48;
-            p.clearcoat = 0.46;
-            p.clearcoatRoughness = 0.22;
-            p.envMapIntensity = 0.55;
+            p.metalness = 0.14;
+            p.roughness = 0.50;
+            p.clearcoat = 0.35;
+            p.clearcoatRoughness = 0.24;
+            p.envMapIntensity = 0.38;
             p.needsUpdate = true;
             break;
           }
           case 'HypercarGlass': {
             const p = mat as THREE.MeshPhysicalMaterial;
-            p.color.setHex(0x091322);
-            p.metalness = 0.06;
-            p.roughness = 0.045;
-            p.clearcoat = 1.0;
-            p.clearcoatRoughness = 0.05;
+            p.color.setHex(0x0b1624);
+            p.metalness = 0.05;
+            p.roughness = 0.06;
+            p.clearcoat = 0.95;
+            p.clearcoatRoughness = 0.045;
             p.transparent = true;
-            p.opacity = 0.84;
-            p.envMapIntensity = 1.25;
+            p.opacity = 0.72;
+            p.envMapIntensity = 1.05;
+            p.needsUpdate = true;
+            break;
+          }
+          case 'HypercarGlossBlack': {
+            const p = mat as THREE.MeshPhysicalMaterial;
+            p.color.setHex(0x0a0d12);
+            p.metalness = 0.18;
+            p.roughness = 0.16;
+            p.clearcoat = 0.78;
+            p.clearcoatRoughness = 0.10;
+            p.envMapIntensity = 0.75;
+            p.needsUpdate = true;
+            break;
+          }
+          case 'HypercarGunmetal': {
+            mat.color.setHex(0x252a33);
+            mat.metalness = 0.84;
+            mat.roughness = 0.34;
+            mat.needsUpdate = true;
+            break;
+          }
+          case 'HypercarTitanium': {
+            mat.color.setHex(0x5d6675);
+            mat.metalness = 0.86;
+            mat.roughness = 0.30;
+            mat.needsUpdate = true;
+            break;
+          }
+          case 'HypercarRimBlack': {
+            mat.color.setHex(0x1a1e26);
+            mat.metalness = 0.84;
+            mat.roughness = 0.28;
+            mat.needsUpdate = true;
+            break;
+          }
+          case 'HypercarRimMachined': {
+            mat.color.setHex(0x3e4550);
+            mat.metalness = 0.86;
+            mat.roughness = 0.28;
+            mat.needsUpdate = true;
+            break;
+          }
+          case 'HypercarGoldCap': {
+            mat.color.setHex(0xb89238);
+            mat.metalness = 0.88;
+            mat.roughness = 0.28;
+            mat.needsUpdate = true;
+            break;
+          }
+          case 'HypercarCaliperRed': {
+            const p = mat as THREE.MeshPhysicalMaterial;
+            p.color.setHex(0xb8141c);
+            p.metalness = 0.20;
+            p.roughness = 0.22;
+            p.clearcoat = 0.82;
+            p.clearcoatRoughness = 0.12;
             p.needsUpdate = true;
             break;
           }
@@ -254,9 +311,9 @@ export class PlayerCar {
             }
             mat.roughnessMap = carTex.tireRoughness ?? assets.textures.tireRoughness;
             mat.normalMap = carTex.tireNormal ?? assets.textures.tireNormal;
-            mat.normalScale = new THREE.Vector2(0.55, 0.55);
-            mat.roughness = 0.86;
-            mat.metalness = 0.05;
+            mat.normalScale = new THREE.Vector2(0.42, 0.42);
+            mat.roughness = 0.88;
+            mat.metalness = 0.04;
             mat.needsUpdate = true;
             break;
           }
@@ -275,10 +332,10 @@ export class PlayerCar {
             break;
           }
           case 'HypercarExhaustTitanium': {
-            mat.color.setHex(0xffffff);
-            mat.map = carTex.titaniumHeatMap ?? assets.textures.titaniumHeatMap;
-            mat.metalness = 0.94;
-            mat.roughness = 0.18;
+            mat.color.setHex(0x525864);
+            mat.map = null;
+            mat.metalness = 0.78;
+            mat.roughness = 0.42;
             mat.needsUpdate = true;
             break;
           }
@@ -298,29 +355,31 @@ export class PlayerCar {
               mat.map = carTex.taillightLensMap;
               mat.emissiveMap = carTex.taillightLensMap;
             }
-            mat.emissive.setHex(0xe60c1c);
-            mat.emissiveIntensity = 2.3;
+            mat.emissive.setHex(0xc90c1a);
+            mat.emissiveIntensity = 1.75;
+            mat.roughness = 0.16;
             mat.needsUpdate = true;
             this.tailLedMats.push(mat);
             break;
           }
-          case 'HypercarRedAccent': {
-            mat.color.setHex(0xcc0818);
-            mat.emissive.setHex(0xff0016);
-            mat.emissiveIntensity = 1.55;
-            mat.roughness = 0.14;
+          case 'HypercarDRLWhite': {
+            mat.color.setHex(0xf6faff);
+            mat.emissive.setHex(0xdbefff);
+            mat.emissiveIntensity = 1.75;
+            mat.roughness = 0.12;
             mat.needsUpdate = true;
             break;
           }
-          case 'HypercarDRLWhite': {
-            mat.color.setHex(0xf8fcff);
-            mat.emissive.setHex(0xdff4ff);
-            mat.emissiveIntensity = 2.05;
-            mat.roughness = 0.10;
+          case 'HypercarAmberMarker': {
+            mat.color.setHex(0xe6881c);
+            mat.emissive.setHex(0xc96500);
+            mat.emissiveIntensity = 0.95;
+            mat.roughness = 0.20;
             mat.needsUpdate = true;
             break;
           }
           case 'HypercarExhaustBore': {
+            mat.emissiveIntensity = 0.0;
             this.exhaustBoreMats.push(mat);
             break;
           }
@@ -331,6 +390,81 @@ export class PlayerCar {
     }
 
     this.rig = extractCarRig(model);
+
+    // Batch static chassis meshes by material (~150 draw calls -> ~10!), preserving all
+    // articulated children (gun_left, gun_right, spoiler, exhaust_left, exhaust_right).
+    const skipSet = new Set<THREE.Object3D>([
+      this.rig.gunLeft,
+      this.rig.gunRight,
+      this.rig.spoiler,
+      this.rig.exhaustLeft,
+      this.rig.exhaustRight,
+    ].filter(Boolean) as THREE.Object3D[]);
+
+    const isInsideSkipped = (obj: THREE.Object3D): boolean => {
+      let cur: THREE.Object3D | null = obj;
+      while (cur && cur !== this.rig.chassis) {
+        if (skipSet.has(cur)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    this.rig.chassis.updateMatrixWorld(true);
+    const invChassis = new THREE.Matrix4().copy(this.rig.chassis.matrixWorld).invert();
+    const toRemove: THREE.Mesh[] = [];
+    const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const castFlags = new Map<THREE.Material, boolean>();
+    const recvFlags = new Map<THREE.Material, boolean>();
+
+    this.rig.chassis.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      if (isInsideSkipped(obj)) return;
+      const mesh = obj as THREE.Mesh;
+      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (!mat) return;
+      let geo = mesh.geometry.clone();
+      if (geo.index) {
+        const nonIdx = geo.toNonIndexed();
+        geo.dispose();
+        geo = nonIdx;
+      }
+      const rel = new THREE.Matrix4().multiplyMatrices(invChassis, mesh.matrixWorld);
+      geo.applyMatrix4(rel);
+      const count = geo.attributes.position.count;
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      if (!geo.attributes.uv) {
+        geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+      for (const key of Object.keys(geo.attributes)) {
+        if (key !== 'position' && key !== 'normal' && key !== 'uv') {
+          geo.deleteAttribute(key);
+        }
+      }
+      let list = buckets.get(mat);
+      if (!list) {
+        list = [];
+        buckets.set(mat, list);
+      }
+      list.push(geo);
+      if (mesh.castShadow) castFlags.set(mat, true);
+      if (mesh.receiveShadow) recvFlags.set(mat, true);
+      toRemove.push(mesh);
+    });
+
+    for (const m of toRemove) {
+      m.parent?.remove(m);
+    }
+    for (const [mat, geos] of buckets.entries()) {
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (merged) {
+        const m = new THREE.Mesh(merged, mat);
+        m.castShadow = Boolean(castFlags.get(mat));
+        m.receiveShadow = Boolean(recvFlags.get(mat));
+        this.rig.chassis.add(m);
+      }
+      if (geos.length > 1) geos.forEach((g) => g.dispose());
+    }
 
     // Ensure dynamic materials are tracked even on procedural fallback
     if (this.tailLedMats.length === 0 || this.exhaustBoreMats.length === 0) {
@@ -444,11 +578,11 @@ export class PlayerCar {
     // Dynamic taillight braking/drift glow & exhaust afterburner interior glow
     const braking = longAccel < -4.0 || Math.abs(driftAngle) > 0.14;
     for (const tm of this.tailLedMats) {
-      const target = braking ? 3.8 : 2.3;
+      const target = braking ? 3.4 : 1.75;
       tm.emissiveIntensity = THREE.MathUtils.lerp(tm.emissiveIntensity, target, 1 - Math.exp(-14 * dt));
     }
     for (const bm of this.exhaustBoreMats) {
-      const target = nitroActive ? 1.8 : 0.12;
+      const target = nitroActive ? 1.6 : 0.0;
       bm.emissiveIntensity = THREE.MathUtils.lerp(bm.emissiveIntensity, target, 1 - Math.exp(-16 * dt));
     }
 
@@ -458,14 +592,14 @@ export class PlayerCar {
       fm.uniforms.uTime.value = timeSec;
       fm.uniforms.uNitro.value = nitroActive ? 1.0 : forwardSpeed > 1 ? 0.08 : 0.0;
     }
-    const baseLen = forwardSpeed < 1 ? 0.01 : nitroActive ? 1.65 : 0.07;
-    const baseRad = nitroActive ? 1.15 : 0.24;
+    const baseLen = forwardSpeed < 1 ? 0.01 : nitroActive ? 1.55 : 0.0;
+    const baseRad = nitroActive ? 1.05 : 0.01;
     if (this.rig.flameLeft) {
-      this.rig.flameLeft.visible = nitroActive || forwardSpeed >= 18;
+      this.rig.flameLeft.visible = nitroActive;
       this.rig.flameLeft.scale.set(baseRad, baseRad, baseLen * flicker);
     }
     if (this.rig.flameRight) {
-      this.rig.flameRight.visible = nitroActive || forwardSpeed >= 18;
+      this.rig.flameRight.visible = nitroActive;
       this.rig.flameRight.scale.set(baseRad, baseRad, baseLen * (1.9 - flicker));
     }
     if (this.thrusterLight) {

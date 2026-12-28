@@ -33,7 +33,7 @@ function buildCombatDrone(): THREE.Group {
   const eyeMat = new THREE.MeshStandardMaterial({
     color: 0xff2644,
     emissive: new THREE.Color(0xff1434),
-    emissiveIntensity: 3.0,
+    emissiveIntensity: 1.75,
   });
   const rotorMat = new THREE.MeshStandardMaterial({
     color: 0x15181e,
@@ -129,7 +129,7 @@ function buildSurveillanceDrone(): THREE.Group {
   const lensMat = new THREE.MeshStandardMaterial({
     color: 0x00d8ff,
     emissive: new THREE.Color(0x00c8ff),
-    emissiveIntensity: 3.0,
+    emissiveIntensity: 1.75,
   });
 
   const core = new THREE.Mesh(
@@ -197,7 +197,7 @@ function buildAttackDrone(): THREE.Group {
   const trimMat = new THREE.MeshStandardMaterial({
     color: 0xff4500,
     emissive: new THREE.Color(0xff2800),
-    emissiveIntensity: 2.4,
+    emissiveIntensity: 1.6,
   });
 
   // Sleek sculpted interceptor fuselage (20-segment smooth dart profile!)
@@ -284,7 +284,7 @@ function buildMilitaryHelicopter(): THREE.Group {
   const beaconMat = new THREE.MeshStandardMaterial({
     color: 0xffaa00,
     emissive: new THREE.Color(0xff6600),
-    emissiveIntensity: 3.0,
+    emissiveIntensity: 1.65,
   });
 
   // Sculpted streamlined gunship fuselage (NOT raw box!)

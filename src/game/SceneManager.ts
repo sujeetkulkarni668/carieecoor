@@ -261,35 +261,33 @@ const CinematicFXShader = {
     void main() {
       vec2 uv = vUv;
 
-      // 1. Subtle Exhaust Heat Haze behind thrusters
+    // 1. Smooth low-frequency sine heat haze (zero noisy pixel crawl, cheaper GPU ALU)
       if (uHeatHazeStrength > 0.01) {
         vec2 delta = uv - uThrusterScreen;
         delta.x *= 1.5;
         float plumeDist = length(delta - vec2(0.0, -0.025));
-        float hazeMask = smoothstep(0.11, 0.018, plumeDist) * (0.28 + 0.72 * uNitro);
-        if (hazeMask > 0.001) {
-          float n1 = noise(uv * 42.0 + vec2(0.0, -uTime * 18.0));
-          float n2 = noise(uv * 78.0 + vec2(uTime * 5.0, -uTime * 24.0));
-          vec2 offset = vec2(n1 - 0.5, n2 - 0.5) * 0.0055 * hazeMask * uHeatHazeStrength;
+        float hazeMask = smoothstep(0.11, 0.022, plumeDist) * (0.18 + 0.82 * uNitro);
+        if (hazeMask > 0.002) {
+          float w1 = sin(uv.y * 32.0 - uTime * 14.0 + uv.x * 9.0);
+          float w2 = cos(uv.x * 24.0 - uTime * 10.0 + uv.y * 12.0);
+          vec2 offset = vec2(w1, w2) * 0.0022 * hazeMask * uHeatHazeStrength;
           uv = clamp(uv + offset, 0.001, 0.999);
         }
       }
 
-      // 2. Restrained Velocity-Dependent Radial Motion Blur (keeps center hypercar razor sharp)
+    // 2. Restrained Velocity-Dependent Radial Motion Blur (3-tap silky blend, faster GPU fill)
       vec4 outCol;
-      float blurAmt = (uSpeedNorm * 0.0065 + uNitro * 0.010) * uMotionBlurStrength;
+      float blurAmt = (uSpeedNorm * 0.0048 + uNitro * 0.0075) * uMotionBlurStrength;
       if (blurAmt > 0.0005) {
         vec2 center = vec2(0.5, 0.44);
         vec2 dir = uv - center;
         float r = length(dir);
-        float edgeMask = smoothstep(0.24, 0.72, r);
+        float edgeMask = smoothstep(0.28, 0.78, r);
         vec2 stepVec = dir * blurAmt * edgeMask;
 
-        vec4 acc = texture2D(tDiffuse, uv) * 0.36;
-        acc += texture2D(tDiffuse, clamp(uv - stepVec * 0.35, 0.001, 0.999)) * 0.24;
-        acc += texture2D(tDiffuse, clamp(uv - stepVec * 0.70, 0.001, 0.999)) * 0.19;
-        acc += texture2D(tDiffuse, clamp(uv - stepVec * 1.05, 0.001, 0.999)) * 0.13;
-        acc += texture2D(tDiffuse, clamp(uv - stepVec * 1.40, 0.001, 0.999)) * 0.08;
+        vec4 acc = texture2D(tDiffuse, uv) * 0.50;
+        acc += texture2D(tDiffuse, clamp(uv - stepVec * 0.45, 0.001, 0.999)) * 0.30;
+        acc += texture2D(tDiffuse, clamp(uv - stepVec * 0.95, 0.001, 0.999)) * 0.20;
         outCol = acc;
       } else {
         outCol = texture2D(tDiffuse, uv);
@@ -362,21 +360,21 @@ export class SceneManager {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Primary Sun via Cascaded Shadow Maps (3 cascades covering 0-210m cleanly)
+    // Primary Sun via Cascaded Shadow Maps (2 cascades covering 0-165m cleanly — 33% fewer shadow passes!)
     this.csm = new CSM({
-      maxFar: 210,
-      cascades: 3,
+      maxFar: 165,
+      cascades: 2,
       mode: 'practical',
       parent: this.scene,
-      shadowMapSize: 2048,
+      shadowMapSize: 1024,
       lightDirection: this.sunDirection.clone().negate(),
       lightIntensity: 1.32,
       camera: this.camera,
     });
     this.csm.fade = true;
     for (const l of this.csm.lights) {
-      l.shadow.bias = -0.00025;
-      l.shadow.normalBias = 0.06;
+      l.shadow.bias = -0.0003;
+      l.shadow.normalBias = 0.08;
     }
 
     // 9-band Spherical Harmonics Global Illumination Irradiance Probe
@@ -392,13 +390,13 @@ export class SceneManager {
 
     this.buildSkyDome();
 
-    // Unified EffectComposer with WebGL2 4x MSAA render target
+    // Unified EffectComposer with smooth WebGL2 MSAA HalfFloat target (2x MSAA balances speed & edge polish)
     const composerRT = new THREE.WebGLRenderTarget(
       window.innerWidth,
       window.innerHeight,
       {
         type: THREE.HalfFloatType,
-        samples: 4,
+        samples: 2,
       }
     );
     this.composer = new EffectComposer(this.renderer, composerRT);
@@ -406,9 +404,9 @@ export class SceneManager {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.12,
-      0.26,
-      2.65
+      0.08,
+      0.38,
+      3.1
     );
     this.composer.addPass(this.bloomPass);
 
@@ -617,7 +615,7 @@ export class SceneManager {
     this.csm.lightDirection.copy(this.sunDirection).negate();
     for (const light of this.csm.lights) {
       light.color.setHex(t.sunColor);
-      light.intensity = t.sunIntensity * 0.48;
+      light.intensity = t.sunIntensity * 0.72; // 2 cascades instead of 3 keeps identical sunlit energy
     }
 
     this.sunLight.color.setHex(t.hemiSky);
@@ -657,8 +655,9 @@ export class SceneManager {
       this.cinematicPass.uniforms.uLift.value.set(t.lift[0], t.lift[1], t.lift[2]);
       this.cinematicPass.uniforms.uGamma.value.set(t.gamma[0], t.gamma[1], t.gamma[2]);
       this.cinematicPass.uniforms.uGain.value.set(t.gain[0], t.gain[1], t.gain[2]);
-      this.cinematicPass.uniforms.uContrast.value = t.contrast;
-      this.cinematicPass.uniforms.uVibrance.value = t.vibrance;
+      // Gentle velvety contrast & vibrance so gradients stay smooth & cohesive
+      this.cinematicPass.uniforms.uContrast.value = 1.0 + (t.contrast - 1.0) * 0.55;
+      this.cinematicPass.uniforms.uVibrance.value = 1.0 + (t.vibrance - 1.0) * 0.50;
     }
 
     this.rebuildPMREM(t);
@@ -720,7 +719,7 @@ export class SceneManager {
     const t = SKY_THEMES[this.skyPreset];
     const shade = inTunnel ? 0.16 : 1.0;
     for (const light of this.csm.lights) {
-      light.intensity = THREE.MathUtils.lerp(light.intensity, t.sunIntensity * 0.48 * shade, 0.25);
+      light.intensity = THREE.MathUtils.lerp(light.intensity, t.sunIntensity * 0.72 * shade, 0.25);
     }
     this.sunLight.intensity = THREE.MathUtils.lerp(this.sunLight.intensity, 0.32 * shade, 0.25);
     this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, t.rimIntensity * (inTunnel ? 0.45 : 1.0), 0.25);
@@ -765,22 +764,9 @@ export class SceneManager {
       this._projPos.y * 0.5 + 0.5
     );
 
-    if (this.quality === 'high') {
-      const interval = 24;
-      this.reflectionFrame++;
-      if (this.reflectionFrame === 1 || this.reflectionFrame % interval === 0) {
-        const wasVisible = carGroup.visible;
-        carGroup.visible = false;
-        this.cubeCamera.position.set(
-          carGroup.position.x,
-          carGroup.position.y + 0.95,
-          carGroup.position.z
-        );
-        this.cubeCamera.update(this.renderer, this.scene);
-        carGroup.visible = wasVisible;
-        this.scene.environment = this.cubeRT.texture;
-      }
-    }
+    // Pure flicker-free atmospheric PMREM reflections continuously active (eliminates 6-face
+    // mid-race CubeCamera stutter spikes AND speckled moving building reflections on car hood!)
+    void this.reflectionFrame;
   }
 
   public onResize = (): void => {

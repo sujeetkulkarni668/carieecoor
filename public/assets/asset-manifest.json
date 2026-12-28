@@ -1,6 +1,6 @@
 {
   "project": "Velocity Strike",
-  "generatedAt": "2026-12-28T22:53:49.017Z",
+  "generatedAt": "2026-12-28T23:45:48.135Z",
   "sourceAudit": {
     "inspectedDirectory": "C:\\Program Files\\WindowsApps\\A278AB0D.Asphalt9_54.1.0.0_x64__h6adky7gbf63m",
     "finding": "Contains proprietary .pack archives and executables belonging to Asphalt 9. Per legal and technical restrictions, no proprietary archives were extracted or reused. All assets in Velocity Strike are 100% original."
@@ -13,7 +13,7 @@
       "purpose": "Player metallic-blue performance hypercar with articulated wheels, steering pivots, hood guns, spoiler, and exhausts",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 5047740
+      "sizeBytes": 3978960
     },
     {
       "id": "enemy_combat",
@@ -22,7 +22,7 @@
       "purpose": "Combat drone gunship",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 286752
+      "sizeBytes": 286756
     },
     {
       "id": "enemy_surveillance",
@@ -31,7 +31,7 @@
       "purpose": "Surveillance recon drone",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 239952
+      "sizeBytes": 239956
     },
     {
       "id": "enemy_attack",
@@ -49,7 +49,7 @@
       "purpose": "Military gunship helicopter with main and tail rotors",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 317852
+      "sizeBytes": 317856
     },
     {
       "id": "obstacle_barrel",
@@ -139,7 +139,7 @@
       "purpose": "Stepped glass curtain-wall skyscraper with recessed lobby, structural belt truss, and rooftop HVAC",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 463156
+      "sizeBytes": 463160
     },
     {
       "id": "building_balcony_highrise",
@@ -157,7 +157,7 @@
       "purpose": "Tapered landmark spire tower with 6 exterior steel fins and observation decks",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 224100
+      "sizeBytes": 224096
     },
     {
       "id": "building_terrace_complex",

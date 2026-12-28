@@ -156,7 +156,7 @@ export class AssetManager {
       asphaltHeight: asphaltSet.height,
       asphaltAo: asphaltSet.ao,
       concreteMap: this.createConcreteTexture(false),
-      concreteNormal: this.createFbmNormalMap(256, 8, 1.35, 3, 1),
+      concreteNormal: this.createFbmNormalMap(256, 6, 0.50, 3, 1),
       concreteRoughness: this.createConcreteTexture(true),
       rockNormal: rockSet.normal,
       rockMap: rockSet.albedo,
@@ -244,6 +244,7 @@ export class AssetManager {
 
     const heights = new Float32Array(normSize * normSize);
     const rand = seededRand(4207);
+    void rand;
 
     // Precompute longitudinal wheel-track centers across 4 lanes
     const laneTrackX = [0.16, 0.27, 0.39, 0.49, 0.51, 0.61, 0.73, 0.84];
@@ -254,60 +255,59 @@ export class AssetManager {
         const u = x / size;
         const idx = (y * size + x) * 4;
 
-        // Multi-scale seamless aggregate & wet patches
+        // Multi-scale smooth aggregate & damp sheen (ZERO per-pixel random salt-and-pepper noise!)
         const macroWet = fbm2D(u * 3, v * 2, 3, 4);
-        const streakWet = fbm2D(u * 10, v * 2, 10, 3);
-        const midPatch = fbm2D(u * 12, v * 12, 12, 3);
-        const fineGrain = fbm2D(u * 64, v * 64, 64, 2);
-        const microChip = (rand() - 0.5) * 0.14;
+        const streakWet = fbm2D(u * 6, v * 2, 6, 3);
+        const midPatch = fbm2D(u * 8, v * 8, 8, 3);
+        const fineGrain = fbm2D(u * 32, v * 32, 32, 2);
 
         // Distance to nearest longitudinal tire track
         let trackWear = 0;
         for (let t = 0; t < laneTrackX.length; t++) {
           const d = Math.abs(u - laneTrackX[t]);
-          if (d < 0.048) {
-            const w = 1 - d / 0.048;
+          if (d < 0.056) {
+            const w = 1 - d / 0.056;
             trackWear = Math.max(trackWear, w * w);
           }
         }
 
         // Physical shoulder grime near outer edges
         const edgeDist = Math.min(u, 1 - u);
-        const edgeGrime = 1 - THREE.MathUtils.smoothstep(edgeDist, 0.0, 0.11);
+        const edgeGrime = 1 - THREE.MathUtils.smoothstep(edgeDist, 0.0, 0.13);
 
-        // Damp rain sheen strongest along worn tracks & broad organic rain patches (NO mirror-ice pinstripes!)
-        const wetField = macroWet * 0.65 + streakWet * 0.22 + trackWear * 0.16;
-        const wetness = THREE.MathUtils.smoothstep(wetField, 0.50, 0.78);
-        const puddle = THREE.MathUtils.smoothstep(wetField, 0.72, 0.90);
+        // Smooth continuous damp gradient along worn tracks & rain patches
+        const wetField = macroWet * 0.70 + streakWet * 0.18 + trackWear * 0.12;
+        const wetness = THREE.MathUtils.smoothstep(wetField, 0.48, 0.80);
+        const puddle = THREE.MathUtils.smoothstep(wetField, 0.72, 0.94);
 
-        // Fine stone aggregate height (smooth in puddles, crisp on dry spots)
+        // Smooth aggregate height (zero crystalline pixel sparkle!)
         const chipHeight = THREE.MathUtils.clamp(
-          0.45 + (fineGrain - 0.5) * 0.52 + (midPatch - 0.5) * 0.22 + microChip * (1 - puddle * 0.78),
+          0.50 + (fineGrain - 0.5) * 0.24 + (midPatch - 0.5) * 0.14,
           0,
           1
         );
 
-        // Albedo: realistic warm-charcoal asphalt (visible dry aggregate in shadows, zero crushed black void!)
-        let baseLum = 74 + (midPatch - 0.5) * 18 + (fineGrain - 0.5) * 28 + microChip * 30;
-        baseLum *= 1.0 - trackWear * 0.14;
-        baseLum *= 1.0 - wetness * 0.22 - puddle * 0.08;
-        const warmDust = edgeGrime * (0.45 + midPatch * 0.55);
+        // Albedo: uniform refined charcoal asphalt with silky transitions
+        let baseLum = 76 + (midPatch - 0.5) * 12 + (fineGrain - 0.5) * 10;
+        baseLum *= 1.0 - trackWear * 0.10;
+        baseLum *= 1.0 - wetness * 0.15 - puddle * 0.06;
+        const warmDust = edgeGrime * (0.40 + midPatch * 0.40);
 
-        const r = THREE.MathUtils.clamp(baseLum + warmDust * 22 + (microChip > 0.04 ? 5 : 0), 26, 148);
-        const g = THREE.MathUtils.clamp(baseLum + 1 + warmDust * 16, 26, 146);
-        const b = THREE.MathUtils.clamp(baseLum + 3 + warmDust * 6 + wetness * 3, 28, 146);
+        const r = THREE.MathUtils.clamp(baseLum + warmDust * 16, 36, 132);
+        const g = THREE.MathUtils.clamp(baseLum + 1 + warmDust * 12, 36, 132);
+        const b = THREE.MathUtils.clamp(baseLum + 3 + warmDust * 5 + wetness * 2, 38, 134);
 
         aD[idx] = Math.round(r);
         aD[idx + 1] = Math.round(g);
         aD[idx + 2] = Math.round(b);
         aD[idx + 3] = 255;
 
-        // Roughness: crisp dry aggregate (0.80-0.94), damp wheel sheen (0.44-0.58), subtle puddles (0.28-0.36)
-        let rough = 0.86 + (fineGrain - 0.5) * 0.10 + (midPatch - 0.5) * 0.06;
-        rough = THREE.MathUtils.lerp(rough, 0.58, trackWear * 0.48);
-        rough = THREE.MathUtils.lerp(rough, 0.40, wetness * 0.68);
-        rough = THREE.MathUtils.lerp(rough, 0.28, puddle * 0.78);
-        rough = THREE.MathUtils.clamp(rough + edgeGrime * 0.08, 0.26, 0.96);
+        // Roughness: silky continuous variation (0.38..0.88) without mirror glare patches
+        let rough = 0.84 + (fineGrain - 0.5) * 0.06 + (midPatch - 0.5) * 0.05;
+        rough = THREE.MathUtils.lerp(rough, 0.64, trackWear * 0.40);
+        rough = THREE.MathUtils.lerp(rough, 0.48, wetness * 0.60);
+        rough = THREE.MathUtils.lerp(rough, 0.38, puddle * 0.65);
+        rough = THREE.MathUtils.clamp(rough + edgeGrime * 0.06, 0.36, 0.94);
         const rv = Math.round(rough * 255);
         rD[idx] = rD[idx + 1] = rD[idx + 2] = rv;
         rD[idx + 3] = 255;
@@ -419,7 +419,7 @@ export class AssetManager {
     ao.wrapS = THREE.ClampToEdgeWrapping;
     ao.wrapT = THREE.RepeatWrapping;
 
-    const normal = buildNormalFromHeight(heights, normSize, 1.35, 1, 3, 16);
+    const normal = buildNormalFromHeight(heights, normSize, 0.45, 1, 3, 12);
 
     return { albedo, roughness, normal, height, ao };
   }
@@ -471,7 +471,7 @@ export class AssetManager {
     albedo.anisotropy = 8;
     albedo.colorSpace = THREE.SRGBColorSpace;
 
-    const normal = buildNormalFromHeight(heights, normSize, 2.8, 1, 1, 8);
+    const normal = buildNormalFromHeight(heights, normSize, 1.0, 1, 1, 8);
     return { albedo, normal };
   }
 
@@ -607,7 +607,7 @@ export class AssetManager {
       warmFacade: wrap(warmCanvas, true),
       emissive: wrap(emisCanvas, true),
       roughness: wrap(rghCanvas, false),
-      normal: buildNormalFromHeight(heights, normSize, 1.8, 1, 1, 8),
+      normal: buildNormalFromHeight(heights, normSize, 0.60, 1, 1, 8),
     };
   }
 
@@ -1013,18 +1013,29 @@ export class AssetManager {
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, size, size);
-    const rand = seededRand(8801);
 
-    for (let i = 0; i < 16; i++) {
-      const angle = (i / 16) * Math.PI * 2 + rand() * 0.3;
-      const dist = (i % 4) * 14 + rand() * 8;
-      const cx = size / 2 + Math.cos(angle) * dist;
-      const cy = size / 2 + Math.sin(angle) * dist;
-      const r = size * (0.24 + (i % 3) * 0.06);
+    // Velvety multi-layered soft Gaussian smoke puff (zero discrete overlapping circles!)
+    const core = ctx.createRadialGradient(size * 0.5, size * 0.5, 4, size * 0.5, size * 0.5, size * 0.48);
+    core.addColorStop(0.0, 'rgba(244, 240, 234, 0.46)');
+    core.addColorStop(0.32, 'rgba(232, 228, 222, 0.28)');
+    core.addColorStop(0.65, 'rgba(212, 208, 202, 0.10)');
+    core.addColorStop(1.0, 'rgba(192, 188, 182, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(size * 0.5, size * 0.5, size * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+
+    const rand = seededRand(8801);
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2 + rand() * 0.35;
+      const dist = 16 + rand() * 22;
+      const cx = size * 0.5 + Math.cos(angle) * dist;
+      const cy = size * 0.5 + Math.sin(angle) * dist;
+      const r = size * 0.30;
       const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
-      grad.addColorStop(0, 'rgba(242, 236, 228, 0.34)');
-      grad.addColorStop(0.55, 'rgba(210, 206, 200, 0.14)');
-      grad.addColorStop(1, 'rgba(180, 178, 175, 0)');
+      grad.addColorStop(0.0, 'rgba(238, 234, 228, 0.22)');
+      grad.addColorStop(0.6, 'rgba(215, 211, 206, 0.08)');
+      grad.addColorStop(1.0, 'rgba(195, 192, 188, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -1232,13 +1243,14 @@ export class AssetManager {
       const lumPick = rand();
       ctx.strokeStyle =
         lumPick > 0.78
-          ? '#527337' // warm sunlit olive-pine tip
+          ? '#4b6835' // soft sunlit olive-pine cluster
           : lumPick > 0.46
-          ? '#33542d' // rich mid alpine green
+          ? '#34512b' // smooth mid alpine green
           : lumPick > 0.18
-          ? '#243f22' // deep forest shade
-          : '#192d18'; // occluded interior
-      ctx.lineWidth = 2.8 + rand() * 1.4;
+          ? '#284023' // rich forest tone
+          : '#20351d'; // gentle shaded core
+      ctx.lineWidth = 4.6 + rand() * 2.0;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x, size * 0.5 + (rand() - 0.5) * 14);
       ctx.lineTo(
@@ -1250,7 +1262,7 @@ export class AssetManager {
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 

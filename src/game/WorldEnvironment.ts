@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AssetManager } from './AssetManager';
 import {
   buildBuildingModel,
@@ -171,123 +172,101 @@ export class WorldEnvironment {
   }
 
   public init(assets: AssetManager): void {
-    // Realistic pixel-aligned wet/dry asphalt PBR material (dielectric, crisp aggregate, controlled wet sheen)
+    // Silky smooth dielectric wet/dry asphalt PBR (removed parallax shift hack to eliminate grazing shimmer!)
     this.asphaltMat = new THREE.MeshStandardMaterial({
       map: assets.textures.asphaltMap,
       roughnessMap: assets.textures.asphaltRoughness,
       normalMap: assets.textures.asphaltNormal,
       aoMap: assets.textures.asphaltAo,
-      aoMapIntensity: 0.72,
-      normalScale: new THREE.Vector2(0.10, 0.10),
+      aoMapIntensity: 0.58,
+      normalScale: new THREE.Vector2(0.045, 0.045),
       roughness: 1.0,
-      metalness: 0.04,
-      envMapIntensity: 0.68,
+      metalness: 0.03,
+      envMapIntensity: 0.48,
     });
 
-    // Subtle parallax micro-depth on close-range asphalt
-    const heightTex = assets.textures.asphaltHeight;
-    this.asphaltMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uHeightMap = { value: heightTex };
-      shader.fragmentShader =
-        `uniform sampler2D uHeightMap;\n` + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-        #ifdef USE_MAP
-          vec3 pView = normalize(vViewPosition);
-          vec2 pShift = pView.xz / max(0.75, abs(pView.y) + 0.75) * 0.004;
-          vec2 pUv = vMapUv;
-          float h1 = texture2D(uHeightMap, pUv).r;
-          pUv -= pShift * (1.0 - h1) * 0.45;
-          vec4 sampledDiffuseColor = texture2D(map, pUv);
-          diffuseColor *= sampledDiffuseColor;
-        #endif
-        `
-      );
-    };
-
-    // Sunlit warm-olive coastal terrain ground (NO pitch-black void!)
+    // Smooth olive coastal terrain ground
     this.groundMat = new THREE.MeshStandardMaterial({
       color: 0x3b4432,
       roughnessMap: assets.textures.concreteRoughness,
       normalMap: assets.textures.rockNormal,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      roughness: 0.94,
-      metalness: 0.02,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      roughness: 0.96,
+      metalness: 0.01,
     });
 
     // Warm compacted gravel/shoulder verge right outside barriers
     this.shoulderMat = new THREE.MeshStandardMaterial({
       color: 0x6f685c,
       map: assets.textures.concreteMap,
-      roughness: 0.92,
-      metalness: 0.03,
+      roughness: 0.94,
+      metalness: 0.02,
     });
 
     this.railMat = new THREE.MeshStandardMaterial({
       color: 0xd0cac0,
       map: assets.textures.concreteMap,
       normalMap: assets.textures.concreteNormal,
-      normalScale: new THREE.Vector2(0.32, 0.32),
+      normalScale: new THREE.Vector2(0.14, 0.14),
       roughnessMap: assets.textures.concreteRoughness,
-      metalness: 0.06,
-      roughness: 0.86,
+      metalness: 0.04,
+      roughness: 0.88,
     });
 
     this.guardSteelMat = new THREE.MeshStandardMaterial({
       color: 0x6c7580,
-      metalness: 0.72,
-      roughness: 0.44,
+      metalness: 0.65,
+      roughness: 0.48,
     });
 
     this.mountainMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       map: assets.textures.rockMap,
       normalMap: assets.textures.rockNormal,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: 0.94,
-      metalness: 0.02,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughness: 0.96,
+      metalness: 0.01,
     });
 
     this.distantPeakMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       color: 0xbcb8b0,
-      roughness: 0.96,
+      roughness: 0.98,
       metalness: 0.0,
     });
 
-    // Warm lit concrete tunnel interior — matte finish eliminating specular pinhole dots along ribs
+    // Smooth matte concrete tunnel shell (single continuous curved mesh eliminates seam streaks!)
     this.tunnelMat = new THREE.MeshStandardMaterial({
       map: assets.textures.concreteMap,
       normalMap: assets.textures.concreteNormal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      color: 0x9a9c9f,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      color: 0x9fa2a6,
       emissive: new THREE.Color(0x282e36),
-      emissiveIntensity: 0.35,
-      roughness: 0.92,
-      metalness: 0.04,
+      emissiveIntensity: 0.38,
+      roughness: 0.95,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     });
 
     this.tunnelPortalMat = new THREE.MeshStandardMaterial({
       map: assets.textures.concreteMap,
       normalMap: assets.textures.concreteNormal,
-      normalScale: new THREE.Vector2(0.42, 0.42),
+      normalScale: new THREE.Vector2(0.18, 0.18),
       color: 0xaba59b,
-      roughness: 0.84,
-      metalness: 0.06,
+      roughness: 0.88,
+      metalness: 0.04,
     });
 
     this.lampGlowMat = new THREE.MeshStandardMaterial({
       color: 0xfff0d4,
       emissive: new THREE.Color(0xffcf94),
-      emissiveIntensity: 2.0,
+      emissiveIntensity: 1.65,
     });
 
     this.tunnelLightMat = new THREE.MeshStandardMaterial({
       color: 0xf4f0e8,
       emissive: new THREE.Color(0xffdca8),
-      emissiveIntensity: 2.1,
+      emissiveIntensity: 1.75,
     });
 
     this.lineMat = new THREE.MeshBasicMaterial({
@@ -341,17 +320,17 @@ export class WorldEnvironment {
       color: 0xdad5cc,
       map: assets.textures.rockMap,
       normalMap: assets.textures.rockNormal,
-      normalScale: new THREE.Vector2(1.15, 1.15),
+      normalScale: new THREE.Vector2(0.38, 0.38),
       roughnessMap: assets.textures.concreteRoughness,
-      roughness: 0.90,
-      metalness: 0.04,
+      roughness: 0.94,
+      metalness: 0.02,
     });
 
     this.studMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: new THREE.Color(0xffb44a),
-      emissiveIntensity: 1.6,
-      roughness: 0.22,
+      emissiveIntensity: 1.2,
+      roughness: 0.28,
     });
 
     this.grassMat = new THREE.MeshStandardMaterial({
@@ -392,7 +371,7 @@ export class WorldEnvironment {
         void main() {
           float edgeFade = pow(abs(dot(normalize(vNormalView), normalize(vViewPos))), 2.2);
           float vertFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
-          float alpha = edgeFade * vertFade * 0.055;
+          float alpha = edgeFade * vertFade * 0.034;
           gl_FragColor = vec4(uColor, alpha);
         }
       `,
@@ -621,7 +600,6 @@ export class WorldEnvironment {
       const steelGeo = this.createCurvedSteelRailGeometry(sStart, sliceLen, side);
       dynamicGeos.push(steelGeo);
       const sRail = new THREE.Mesh(steelGeo, this.guardSteelMat);
-      sRail.castShadow = true;
       group.add(sRail);
     });
 
@@ -832,30 +810,20 @@ export class WorldEnvironment {
 
     // 3. Biome Architecture relative to chunk midpoint
     if (isTunnel) {
-      // Properly oriented, warmly lit concrete arched tunnel with sculpted portal headwall (zero dark artifact!)
+      // ONE smooth continuous curved concrete arch shell per chunk (zero overlapping slice seams, 20x fewer draw calls!)
+      const archGeo = this.createCurvedTunnelArchGeometry(sStart, sliceLen, 2.4);
+      dynamicGeos.push(archGeo);
+      const archMesh = new THREE.Mesh(archGeo, this.tunnelMat);
+      archMesh.receiveShadow = true;
+      group.add(archMesh);
+
+      const ribMatrices: THREE.Matrix4[] = [];
+      const lightMatrices: THREE.Matrix4[] = [];
+
       for (let i = 0; i < this.slicesPerChunk; i++) {
         const sSlice = sStart + (i + 0.5) * sliceLen;
         const sSamp = this.roadPath.sampleAt(sSlice);
         const radius = sSamp.halfWidth + 2.4;
-
-        const archGeo = new THREE.CylinderGeometry(
-          radius,
-          radius,
-          sliceLen + 0.78,
-          36,
-          1,
-          true,
-          0,
-          Math.PI
-        );
-        archGeo.rotateZ(Math.PI / 2);
-        archGeo.rotateY(Math.PI / 2);
-        dynamicGeos.push(archGeo);
-        const arch = new THREE.Mesh(archGeo, this.tunnelMat);
-        arch.position.copy(sSamp.pos);
-        arch.rotation.y = sSamp.yaw;
-        arch.receiveShadow = true;
-        group.add(arch);
 
         // Sculpted concrete portal fascia collar at very entrance of tunnel
         if (cycle === 10 && i === 0) {
@@ -867,7 +835,6 @@ export class WorldEnvironment {
           portalRing.castShadow = true;
           group.add(portalRing);
 
-          // Twin portal buttress pilasters
           [-1, 1].forEach((side) => {
             const buttressGeo = new RoundedBoxGeometry(2.6, radius * 1.15, 2.6, 3, 0.25);
             dynamicGeos.push(buttressGeo);
@@ -883,21 +850,23 @@ export class WorldEnvironment {
           });
         }
 
-        // Structural concrete ribs + warm recessed tunnel ceiling lamps
         if (i % 4 === 0) {
-          const rib = new THREE.Mesh(this.tunnelRibGeo, this.tunnelPortalMat);
           const rScale = radius / 10.6;
-          rib.scale.set(rScale, rScale, 1);
-          rib.position.copy(sSamp.pos);
-          rib.rotation.y = sSamp.yaw;
-          group.add(rib);
+          dummy.position.copy(sSamp.pos);
+          dummy.rotation.set(0, sSamp.yaw, 0);
+          dummy.scale.set(rScale, rScale, 1);
+          dummy.updateMatrix();
+          ribMatrices.push(dummy.matrix.clone());
 
-          const tLight = new THREE.Mesh(this.tunnelLightGeo, this.tunnelLightMat);
-          tLight.position.set(sSamp.pos.x, radius - 0.32, sSamp.pos.z);
-          tLight.rotation.y = sSamp.yaw;
-          group.add(tLight);
+          dummy.position.set(sSamp.pos.x, radius - 0.32, sSamp.pos.z);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          lightMatrices.push(dummy.matrix.clone());
         }
       }
+
+      addInstanced(this.tunnelRibGeo, this.tunnelPortalMat, ribMatrices);
+      addInstanced(this.tunnelLightGeo, this.tunnelLightMat, lightMatrices);
 
       // Interior warm tunnel illumination lights (2 per chunk for clean interior visibility without black void)
       const ptLight = new THREE.PointLight(0xffdfb0, 26, 48, 1.5);
@@ -1081,19 +1050,21 @@ export class WorldEnvironment {
         group.add(lowerChord, upperChord);
 
         const strutCount = Math.floor(span / 1.8);
+        const strutMatrices: THREE.Matrix4[] = [];
         for (let st = 0; st < strutCount; st++) {
           const lat = -span * 0.48 + (st + 0.5) * (span * 0.96 / strutCount);
-          const strut = new THREE.Mesh(this.trussStrutGeo, this.guardSteelMat);
-          strut.position.set(
+          dummy.position.set(
             midSample.pos.x + midSample.right.x * lat,
             7.8,
             midSample.pos.z + midSample.right.z * lat
           );
-          strut.rotation.order = 'YXZ';
-          strut.rotation.y = midSample.yaw;
-          strut.rotation.z = st % 2 === 0 ? 0.62 : -0.62;
-          group.add(strut);
+          dummy.rotation.order = 'YXZ';
+          dummy.rotation.set(0, midSample.yaw, st % 2 === 0 ? 0.62 : -0.62);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          strutMatrices.push(dummy.matrix.clone());
         }
+        addInstanced(this.trussStrutGeo, this.guardSteelMat, strutMatrices);
 
         const signGeo = new RoundedBoxGeometry(7.6, 1.9, 0.18, 2, 0.05);
         dynamicGeos.push(signGeo);
@@ -1107,9 +1078,11 @@ export class WorldEnvironment {
         group.add(sign);
       }
 
-      // Real arched twin-leg suspension bridge portal + fanned stay cables
+      // Real arched twin-leg suspension bridge portal + merged stay cables (1 draw call for all cables!)
       if (isBridge) {
         const hw = midSample.halfWidth + 1.65;
+        const cableGeos: THREE.BufferGeometry[] = [];
+        const upAxis = new THREE.Vector3(0, 1, 0);
         [-hw, hw].forEach((lat) => {
           const pylon = new THREE.Mesh(this.pylonGeo, this.tunnelPortalMat);
           pylon.position.set(
@@ -1121,11 +1094,8 @@ export class WorldEnvironment {
           pylon.castShadow = true;
           group.add(pylon);
 
-          // 3 fanned steel stay cables built from exact 3D pylon-to-curved-barrier endpoints via quaternion
-          // (avoids XYZ Euler yaw/pitch skew on curves and keeps anchors flush at all headings/distances)
           const side = lat < 0 ? -1 : 1;
           const anchorLat = side * (midSample.halfWidth + 1.25);
-          const upAxis = new THREE.Vector3(0, 1, 0);
           [-1, 1].forEach((dir) => {
             [0, 1, 2].forEach((ci) => {
               const deckDist = 9.0 + ci * 4.8;
@@ -1153,14 +1123,25 @@ export class WorldEnvironment {
               if (cableLen < 0.1) return;
 
               const cGeo = new THREE.CylinderGeometry(0.068, 0.068, cableLen, 8);
-              dynamicGeos.push(cGeo);
-              const cable = new THREE.Mesh(cGeo, this.bridgeCableMat);
-              cable.position.copy(pTop).addScaledVector(cableVec, 0.5);
-              cable.quaternion.setFromUnitVectors(upAxis, cableVec.clone().normalize());
-              group.add(cable);
+              const q = new THREE.Quaternion().setFromUnitVectors(upAxis, cableVec.clone().normalize());
+              const m4 = new THREE.Matrix4().compose(
+                pTop.clone().addScaledVector(cableVec, 0.5),
+                q,
+                new THREE.Vector3(1, 1, 1)
+              );
+              cGeo.applyMatrix4(m4);
+              cableGeos.push(cGeo);
             });
           });
         });
+        if (cableGeos.length > 0) {
+          const mergedCables = mergeGeometries(cableGeos, false);
+          cableGeos.forEach((g) => g.dispose());
+          if (mergedCables) {
+            dynamicGeos.push(mergedCables);
+            group.add(new THREE.Mesh(mergedCables, this.bridgeCableMat));
+          }
+        }
 
         // Curved concrete upper cross-arch beam spanning between the twin towers
         const archPortalGeo = new THREE.TorusGeometry(hw, 0.85, 10, 28, Math.PI);
@@ -1180,6 +1161,55 @@ export class WorldEnvironment {
     }
 
     return { group, sStart, index, dynamicGeos };
+  }
+
+  private createCurvedTunnelArchGeometry(
+    sStart: number,
+    sliceLen: number,
+    margin: number
+  ): THREE.BufferGeometry {
+    const radialSegs = 28;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const stride = radialSegs + 1;
+
+    for (let i = 0; i <= this.slicesPerChunk; i++) {
+      const s = sStart + i * sliceLen;
+      const samp = this.roadPath.sampleAt(s);
+      const radius = samp.halfWidth + margin;
+      const v = (s - sStart) / this.chunkLen;
+
+      for (let j = 0; j <= radialSegs; j++) {
+        const u = j / radialSegs;
+        const ang = u * Math.PI; // 0 (right base) -> PI/2 (crown) -> PI (left base)
+        const lx = Math.cos(ang) * radius;
+        const ly = Math.sin(ang) * radius;
+        positions.push(
+          samp.pos.x + samp.right.x * lx,
+          ly,
+          samp.pos.z + samp.right.z * lx
+        );
+        uvs.push(u * 4, v * 2);
+      }
+    }
+
+    for (let i = 0; i < this.slicesPerChunk; i++) {
+      for (let j = 0; j < radialSegs; j++) {
+        const a = i * stride + j;
+        const b = (i + 1) * stride + j;
+        const c = (i + 1) * stride + (j + 1);
+        const d = i * stride + (j + 1);
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
   }
 
   private createCurvedRibbonGeometry(

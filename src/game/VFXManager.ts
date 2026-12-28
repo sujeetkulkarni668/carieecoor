@@ -29,7 +29,7 @@ interface SkidMark {
   active: boolean;
 }
 
-const MAX_GPU_PARTICLES = 320;
+const MAX_GPU_PARTICLES = 160;
 
 export class VFXManager {
   private readonly particles: GpuParticle[] = [];
@@ -96,7 +96,8 @@ export class VFXManager {
           vec2 c = gl_PointCoord - vec2(0.5);
           float r2 = dot(c, c);
           if (r2 > 0.25) discard;
-          float falloff = smoothstep(0.25, 0.02, r2);
+          // Smooth velvety Gaussian falloff (eliminates hard crystalline dots!)
+          float falloff = exp(-r2 * 14.0) * smoothstep(0.25, 0.14, r2);
           gl_FragColor = vec4(vColor, vAlpha * falloff);
         }
       `,
@@ -167,11 +168,11 @@ export class VFXManager {
           varying vec3 vViewPos;
           void main() {
             float axis = clamp(vUv.y, 0.0, 1.0);
-            float core = smoothstep(0.0, 0.08, axis) * smoothstep(1.0, 0.14, axis);
-            float rim = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.25);
-            vec3 col = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.36, 0.04), smoothstep(0.0, 0.65, axis));
-            float alpha = core * rim * 1.15 * uIntensity;
-            gl_FragColor = vec4(col * 1.65, alpha);
+            float core = smoothstep(0.0, 0.24, axis) * smoothstep(1.0, 0.22, axis);
+            float rim = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.35);
+            vec3 col = mix(vec3(1.0, 0.94, 0.80), vec3(1.0, 0.44, 0.08), smoothstep(0.0, 0.70, axis));
+            float alpha = core * rim * 1.05 * uIntensity;
+            gl_FragColor = vec4(col * 1.4, alpha);
           }
         `,
       });
@@ -213,7 +214,7 @@ export class VFXManager {
   }
 
   public setSmokeTexture(tex: THREE.Texture): void {
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 36; i++) {
       const mat = new THREE.SpriteMaterial({
         map: tex,
         color: 0xe6dfd6,
@@ -271,35 +272,34 @@ export class VFXManager {
   }
 
   public spawnNitroFlame(pos: THREE.Vector3, carSpeed: number): void {
-    const spawnPos = pos.clone().add(new THREE.Vector3(0, 0, 0.45));
+    const spawnPos = pos.clone().add(new THREE.Vector3(0, 0, 0.42));
     const vel = new THREE.Vector3(
-      (Math.random() - 0.5) * 0.8,
-      (Math.random() - 0.5) * 0.5,
+      (Math.random() - 0.5) * 0.45,
+      (Math.random() - 0.5) * 0.25,
       carSpeed * 0.25 + 14
     );
-    const r = Math.random();
-    const color = r > 0.55 ? 0x62d8ff : 0x0066ff;
-    this.spawnParticle(spawnPos, vel, color, 0.14, 0.38, 0.04, 0);
+    const color = Math.random() > 0.5 ? 0x68d4ff : 0x2a7cff;
+    this.spawnParticle(spawnPos, vel, color, 0.16, 0.62, 0.18, 0);
   }
 
   public spawnTireSmoke(pos: THREE.Vector3): void {
     const puff = this.smokePuffs.find((item) => !item.active);
     if (!puff) return;
     puff.active = true;
-    puff.maxLife = 0.65 + Math.random() * 0.25;
+    puff.maxLife = 0.72 + Math.random() * 0.25;
     puff.life = puff.maxLife;
-    puff.startScale = 0.85;
-    puff.endScale = 3.2 + Math.random() * 0.8;
-    puff.rotSpeed = (Math.random() - 0.5) * 2.2;
+    puff.startScale = 1.05;
+    puff.endScale = 3.5 + Math.random() * 0.6;
+    puff.rotSpeed = (Math.random() - 0.5) * 1.2;
     puff.vel.set(
-      (Math.random() - 0.5) * 2.8,
-      0.55 + Math.random() * 0.75,
-      (Math.random() - 0.5) * 2.2
+      (Math.random() - 0.5) * 1.8,
+      0.5 + Math.random() * 0.5,
+      (Math.random() - 0.5) * 1.5
     );
-    puff.sprite.position.set(pos.x, 0.25, pos.z);
+    puff.sprite.position.set(pos.x, 0.28, pos.z);
     puff.sprite.scale.setScalar(puff.startScale);
     puff.sprite.material.rotation = Math.random() * Math.PI * 2;
-    puff.sprite.material.opacity = 0.42;
+    puff.sprite.material.opacity = 0.34;
     puff.sprite.visible = true;
   }
 
@@ -310,60 +310,62 @@ export class VFXManager {
     s.life = 1.6;
     s.mesh.position.set(pos.x, 0.025, pos.z);
     s.mesh.rotation.y = yaw;
-    (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0.55;
+    (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0.48;
     s.mesh.visible = true;
   }
 
   public spawnBulletImpact(pos: THREE.Vector3, isMetal = true): void {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 4; i++) {
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 12,
-        Math.random() * 8,
-        (Math.random() - 0.5) * 12
+        (Math.random() - 0.5) * 8,
+        Math.random() * 5,
+        (Math.random() - 0.5) * 8
       );
       this.spawnParticle(
         pos,
         vel,
-        isMetal ? 0xffcc44 : 0x00e5ff,
+        isMetal ? 0xffcc66 : 0x55e2ff,
         0.24,
-        0.55,
-        0.05,
-        -18
+        0.85,
+        0.22,
+        -12
       );
     }
   }
 
-  public spawnSparks(pos: THREE.Vector3, count = 12): void {
-    for (let i = 0; i < count; i++) {
+  public spawnSparks(pos: THREE.Vector3, count = 6): void {
+    const n = Math.min(count, 8);
+    for (let i = 0; i < n; i++) {
       const vel = new THREE.Vector3(
-        (Math.random() - 0.5) * 16,
-        3 + Math.random() * 10,
-        (Math.random() - 0.5) * 16
+        (Math.random() - 0.5) * 12,
+        2 + Math.random() * 7,
+        (Math.random() - 0.5) * 12
       );
-      this.spawnParticle(pos, vel, 0xffaa22, 0.36, 0.6, 0.05, -24);
+      this.spawnParticle(pos, vel, 0xffb855, 0.34, 0.85, 0.22, -18);
     }
   }
 
   public spawnExplosion(pos: THREE.Vector3, large = false): void {
-    const count = large ? 42 : 24;
+    // Fewer, larger, silky overlapping fireball puffs (eliminates fragmented crystal dots!)
+    const count = large ? 18 : 11;
     for (let i = 0; i < count; i++) {
-      const speed = (large ? 22 : 14) * (0.4 + Math.random() * 0.8);
+      const speed = (large ? 14 : 9) * (0.28 + Math.random() * 0.65);
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.random() * Math.PI;
       const vel = new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta) * speed,
-        Math.abs(Math.cos(phi)) * speed * 0.85,
+        Math.abs(Math.cos(phi)) * speed * 0.65,
         Math.sin(phi) * Math.sin(theta) * speed
       );
-      const col = i % 3 === 0 ? 0xff3300 : i % 3 === 1 ? 0xffaa00 : 0xff6600;
+      const col = i % 3 === 0 ? 0xff5a1f : i % 3 === 1 ? 0xffaa44 : 0xff8228;
       this.spawnParticle(
         pos,
         vel,
         col,
-        large ? 0.78 : 0.5,
-        large ? 2.6 : 1.6,
-        0.15,
-        -9
+        large ? 0.72 : 0.48,
+        large ? 3.8 : 2.5,
+        large ? 1.2 : 0.75,
+        -5
       );
     }
   }
