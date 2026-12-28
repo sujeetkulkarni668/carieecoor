@@ -4,6 +4,7 @@ import {
   DEFAULT_CONTROLS,
   HudSnapshot,
 } from './GameState';
+import { MobileFullscreenSnapshot } from './input/MobileFullscreenManager';
 import { MobileNitroMode, MobileSettings } from './input/MobileSettings';
 import { ControlMode, PlatformType } from './input/PlatformDetector';
 import { GraphicsQuality, SkyPreset } from './SceneManager';
@@ -21,6 +22,9 @@ export interface UIActions {
   onControlModeChange: (mode: ControlMode) => void;
   onMobileSettingsChange: (settings: MobileSettings) => void;
   onCalibrateGyro: () => void;
+  onRequestFullscreen: () => void;
+  onToggleFullscreen: () => void;
+  onDismissRotatePrompt: () => void;
   onUiClick: () => void;
 }
 
@@ -71,6 +75,11 @@ export class UIManager {
   private goKills!: HTMLElement;
   private goBest!: HTMLElement;
   private mobGyroStatusEl!: HTMLElement;
+  private rotateOverlayEl!: HTMLElement;
+  private enterFullscreenBtn!: HTMLButtonElement;
+  private pauseFullscreenBtn!: HTMLButtonElement;
+  private lastFsSnap: MobileFullscreenSnapshot | null = null;
+  private lastPhase: HudSnapshot['phase'] = 'menu';
 
   constructor(
     container: HTMLElement,
@@ -105,6 +114,26 @@ export class UIManager {
       <div class="damage-flash" id="damage-flash"></div>
       <div class="enemy-indicators" id="enemy-indicators"></div>
       <div class="wave-banner" id="wave-banner"></div>
+
+      <!-- Mobile-only unobtrusive Fullscreen recovery chip -->
+      <button class="fs-chip hidden" id="btn-enter-fullscreen" type="button" aria-label="Enter Fullscreen">
+        ⛶ Tap for Fullscreen
+      </button>
+
+      <!-- Mobile-only Portrait Rotation Prompt -->
+      <div class="rotate-overlay hidden" id="rotate-overlay">
+        <div class="rotate-card">
+          <div class="rotate-icon-wrap" aria-hidden="true">
+            <svg class="rotate-phone-svg" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="20" y="8" width="24" height="44" rx="4" />
+              <line x1="29" y1="45" x2="35" y2="45" />
+            </svg>
+          </div>
+          <div class="rotate-title">ROTATE TO LANDSCAPE</div>
+          <div class="rotate-sub">Turn your phone sideways for immersive fullscreen racing.</div>
+          <button class="rotate-dismiss-btn" id="btn-rotate-dismiss" type="button">Continue in Portrait</button>
+        </div>
+      </div>
 
       <!-- Invisible Mobile Touch Zones Overlay -->
       <div class="mobile-touch-zones hidden" id="mobile-touch-zones"></div>
@@ -282,6 +311,7 @@ export class UIManager {
           <div class="game-subtitle">Mission Suspended</div>
           <div class="btn-row">
             <button class="btn btn-primary" id="btn-resume">Resume</button>
+            <button class="btn hidden" id="btn-pause-fullscreen" type="button">Enter Fullscreen</button>
             <button class="btn" id="btn-pause-restart">Restart</button>
             <button class="btn btn-danger" id="btn-pause-menu">Main Menu</button>
           </div>
@@ -356,6 +386,9 @@ export class UIManager {
     this.goKills = this.root.querySelector('#go-kills')!;
     this.goBest = this.root.querySelector('#go-best')!;
     this.mobGyroStatusEl = this.root.querySelector('#mob-gyro-status')!;
+    this.rotateOverlayEl = this.root.querySelector('#rotate-overlay')!;
+    this.enterFullscreenBtn = this.root.querySelector('#btn-enter-fullscreen')!;
+    this.pauseFullscreenBtn = this.root.querySelector('#btn-pause-fullscreen')!;
 
     this.renderControlsList();
     this.bindEvents();
@@ -440,14 +473,29 @@ export class UIManager {
     });
 
     this.root.querySelector('#btn-start')!.addEventListener('click', () => {
+      // Request fullscreen synchronously inside the user gesture before unlocking audio/resetting state
+      this.actions.onRequestFullscreen();
       this.actions.onUiClick();
       this.actions.onStart();
+    });
+    this.enterFullscreenBtn.addEventListener('click', () => {
+      this.actions.onRequestFullscreen();
+      this.actions.onUiClick();
+    });
+    this.pauseFullscreenBtn.addEventListener('click', () => {
+      this.actions.onToggleFullscreen();
+      this.actions.onUiClick();
+    });
+    this.root.querySelector('#btn-rotate-dismiss')!.addEventListener('click', () => {
+      this.actions.onUiClick();
+      this.actions.onDismissRotatePrompt();
     });
     this.root.querySelector('#btn-resume')!.addEventListener('click', () => {
       this.actions.onUiClick();
       this.actions.onResume();
     });
     this.root.querySelector('#btn-pause-restart')!.addEventListener('click', () => {
+      this.actions.onRequestFullscreen();
       this.actions.onUiClick();
       this.actions.onRestart();
     });
@@ -456,6 +504,7 @@ export class UIManager {
       this.actions.onMainMenu();
     });
     this.root.querySelector('#btn-retry')!.addEventListener('click', () => {
+      this.actions.onRequestFullscreen();
       this.actions.onUiClick();
       this.actions.onRestart();
     });
@@ -581,7 +630,42 @@ export class UIManager {
     }
   }
 
+  public updateFullscreenState(snap: MobileFullscreenSnapshot): void {
+    this.lastFsSnap = snap;
+    this.syncFullscreenUI();
+  }
+
+  private syncFullscreenUI(): void {
+    const snap = this.lastFsSnap;
+    if (!snap || !snap.isMobileOS) {
+      this.rotateOverlayEl.classList.add('hidden');
+      this.enterFullscreenBtn.classList.add('hidden');
+      this.pauseFullscreenBtn.classList.add('hidden');
+      return;
+    }
+
+    this.rotateOverlayEl.classList.toggle('hidden', !snap.showRotatePrompt);
+    // Keep the menu & pause logos unobstructed (Launch Mission and Pause button already trigger fullscreen);
+    // show the unobtrusive top-center recovery pill during gameplay & game over when not fullscreen.
+    const showChip =
+      snap.showEnterFullscreenOverlay &&
+      (this.lastPhase === 'playing' || this.lastPhase === 'gameover');
+    this.enterFullscreenBtn.classList.toggle('hidden', !showChip);
+
+    const canToggleInPause = snap.fullscreenSupported && !snap.isStandalone;
+    this.pauseFullscreenBtn.classList.toggle('hidden', !canToggleInPause);
+    if (canToggleInPause) {
+      this.pauseFullscreenBtn.textContent = snap.isFullscreen
+        ? 'Exit Fullscreen'
+        : 'Enter Fullscreen';
+    }
+  }
+
   public update(snap: HudSnapshot): void {
+    if (this.lastPhase !== snap.phase) {
+      this.lastPhase = snap.phase;
+      this.syncFullscreenUI();
+    }
     const isPlaying = snap.phase === 'playing';
     const isMobile = snap.controlMode === 'mobile';
 

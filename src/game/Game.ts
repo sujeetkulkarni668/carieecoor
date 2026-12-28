@@ -12,6 +12,7 @@ import {
   GameState,
 } from './GameState';
 import { InputManager } from './input/InputManager';
+import { MobileFullscreenManager } from './input/MobileFullscreenManager';
 import { ObstacleManager } from './ObstacleManager';
 import { testOrientedBoxVsAABB } from './PhysicsCollision';
 import { PickupManager } from './PickupManager';
@@ -33,6 +34,7 @@ export class Game {
   private readonly world: WorldEnvironment;
   private readonly car = new PlayerCar();
   private readonly inputMgr: InputManager;
+  private readonly fullscreenMgr: MobileFullscreenManager;
   private readonly vehicle = new VehicleController();
   private readonly cameraCtrl = new CameraController();
   private readonly combat: CombatSystem;
@@ -118,12 +120,34 @@ export class Game {
             });
           });
         },
+        onRequestFullscreen: () => {
+          this.fullscreenMgr.requestFullscreenAndLock();
+        },
+        onToggleFullscreen: () => {
+          const snap = this.fullscreenMgr.getSnapshot();
+          if (snap.isFullscreen) {
+            void this.fullscreenMgr.exitFullscreen();
+          } else {
+            this.fullscreenMgr.requestFullscreenAndLock();
+          }
+        },
+        onDismissRotatePrompt: () => {
+          this.fullscreenMgr.dismissPortraitPromptForNow();
+        },
         onUiClick: () => {
           this.audio.unlock();
           this.audio.playUiClick();
         },
       }
     );
+
+    this.fullscreenMgr = new MobileFullscreenManager(
+      document.documentElement,
+      this.inputMgr.platformInfo.isMobileOS,
+      () => this.sceneMgr.onResize(),
+      (snap) => this.ui.updateFullscreenState(snap)
+    );
+    this.fullscreenMgr.emit();
 
     this.inputMgr.mobile.attachTouchOverlay(this.ui.touchZonesEl);
     window.addEventListener('keydown', this.onGlobalKeyDown);
@@ -170,6 +194,7 @@ export class Game {
       score: this.state.score,
       distance: this.state.distanceMeters,
       wave: this.state.wave,
+      fullscreen: this.fullscreenMgr.getSnapshot(),
     };
   }
 
@@ -566,6 +591,7 @@ export class Game {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
     this.inputMgr.dispose();
+    this.fullscreenMgr.dispose();
     this.ui.dispose();
     this.assets.dispose();
     this.world.dispose();

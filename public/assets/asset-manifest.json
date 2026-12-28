@@ -1,6 +1,6 @@
 {
   "project": "Velocity Strike",
-  "generatedAt": "2026-12-28T20:30:28.576Z",
+  "generatedAt": "2026-12-28T22:53:49.017Z",
   "sourceAudit": {
     "inspectedDirectory": "C:\\Program Files\\WindowsApps\\A278AB0D.Asphalt9_54.1.0.0_x64__h6adky7gbf63m",
     "finding": "Contains proprietary .pack archives and executables belonging to Asphalt 9. Per legal and technical restrictions, no proprietary archives were extracted or reused. All assets in Velocity Strike are 100% original."
@@ -13,7 +13,7 @@
       "purpose": "Player metallic-blue performance hypercar with articulated wheels, steering pivots, hood guns, spoiler, and exhausts",
       "source": "Original procedural 3D geometry created for Velocity Strike",
       "license": "Original / Project-owned (MIT)",
-      "sizeBytes": 4083184
+      "sizeBytes": 5047740
     },
     {
       "id": "enemy_combat",

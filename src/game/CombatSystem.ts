@@ -26,9 +26,8 @@ export class CombatSystem {
   private readonly projectiles: Projectile[] = [];
   private fireCooldown = 0;
   private dryFireCooldown = 0;
-  private nextGunLeft = true;
 
-  private readonly playerBulletGeo = new THREE.BoxGeometry(0.14, 0.14, 1.65);
+  private readonly playerBulletGeo = new THREE.BoxGeometry(0.12, 0.12, 1.85);
   private readonly playerBulletMat = new THREE.MeshBasicMaterial({
     color: 0x48f5ff,
   });
@@ -37,7 +36,8 @@ export class CombatSystem {
     color: 0xff3355,
   });
 
-  private readonly _muzzlePos = new THREE.Vector3();
+  private readonly _muzzleLeft = new THREE.Vector3();
+  private readonly _muzzleRight = new THREE.Vector3();
   private readonly _forwardDir = new THREE.Vector3();
 
   constructor(
@@ -176,34 +176,43 @@ export class CombatSystem {
   }
 
   /**
-   * Fires strictly along the car's true world-space forward orientation from the
-   * actual hood gun muzzle position. ZERO auto-aim, homing, or target locking.
+   * Fires BOTH front-mounted autocannons simultaneously strictly along the car's
+   * true world-space forward orientation from each gun's actual muzzle position.
+   * Consumes ONE ammo unit per trigger activation (preserving existing ammo rules)
+   * and splits per-bolt damage evenly (12 x 2 = 24 parity). ZERO auto-aim/homing.
    */
   private firePlayerWeapon(car: PlayerCar, carForwardSpeed: number): void {
-    const left = this.nextGunLeft;
-    this.nextGunLeft = !this.nextGunLeft;
-
-    car.getMuzzleWorldPosition(left, this._muzzlePos);
+    car.getMuzzleWorldPosition(true, this._muzzleLeft);
+    car.getMuzzleWorldPosition(false, this._muzzleRight);
     car.getWorldForward(this._forwardDir);
-    car.triggerGunRecoil(left);
-    this.vfx.spawnMuzzleFlash(left ? 0 : 1, this._muzzlePos);
+
+    car.triggerGunRecoil(true);
+    car.triggerGunRecoil(false);
+
+    this.vfx.spawnMuzzleFlash(0, this._muzzleLeft, this._forwardDir);
+    this.vfx.spawnMuzzleFlash(1, this._muzzleRight, this._forwardDir);
     this.audio.playGunfire();
 
     const bulletSpeed = carForwardSpeed + 175;
-    const mesh = new THREE.Mesh(this.playerBulletGeo, this.playerBulletMat);
-    mesh.position.copy(this._muzzlePos);
-    mesh.lookAt(this._muzzlePos.clone().add(this._forwardDir));
-    this.scene.add(mesh);
+    const velocity = this._forwardDir.clone().multiplyScalar(bulletSpeed);
+    const muzzles = [this._muzzleLeft, this._muzzleRight];
 
-    this.projectiles.push({
-      mesh,
-      pos: this._muzzlePos.clone(),
-      prevPos: this._muzzlePos.clone(),
-      vel: this._forwardDir.clone().multiplyScalar(bulletSpeed),
-      life: 1.35,
-      damage: 24,
-      fromPlayer: true,
-      destroyed: false,
-    });
+    for (const origin of muzzles) {
+      const mesh = new THREE.Mesh(this.playerBulletGeo, this.playerBulletMat);
+      mesh.position.copy(origin);
+      mesh.lookAt(origin.clone().add(this._forwardDir));
+      this.scene.add(mesh);
+
+      this.projectiles.push({
+        mesh,
+        pos: origin.clone(),
+        prevPos: origin.clone(),
+        vel: velocity.clone(),
+        life: 1.35,
+        damage: 12,
+        fromPlayer: true,
+        destroyed: false,
+      });
+    }
   }
 }

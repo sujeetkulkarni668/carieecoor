@@ -135,16 +135,47 @@ export class VFXManager {
       this.skidMarks.push({ mesh, life: 0, active: false });
     }
 
-    // 3. Dual muzzle flash meshes
+    // 3. Dual oriented layered starburst muzzle flash meshes (no flat solid eggs!)
+    const flashGeo = new THREE.ConeGeometry(0.14, 0.56, 12, 1, true);
+    flashGeo.rotateX(Math.PI / 2); // tip points along +Z -> lookAt forward aligns cone
+    flashGeo.translate(0, 0, 0.24);
     for (let i = 0; i < 2; i++) {
-      const flashMat = new THREE.MeshBasicMaterial({
-        color: 0x99f3ff,
+      const flashMat = new THREE.ShaderMaterial({
         transparent: true,
-        opacity: 0.95,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uIntensity: { value: 1.0 },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewPos;
+          void main() {
+            vUv = uv;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mv.xyz;
+            vNormalV = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          uniform float uIntensity;
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewPos;
+          void main() {
+            float axis = clamp(vUv.y, 0.0, 1.0);
+            float core = smoothstep(0.0, 0.08, axis) * smoothstep(1.0, 0.14, axis);
+            float rim = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.25);
+            vec3 col = mix(vec3(1.0, 0.96, 0.82), vec3(1.0, 0.36, 0.04), smoothstep(0.0, 0.65, axis));
+            float alpha = core * rim * 1.15 * uIntensity;
+            gl_FragColor = vec4(col * 1.65, alpha);
+          }
+        `,
       });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), flashMat);
-      mesh.scale.set(0.8, 0.8, 2.2);
+      const mesh = new THREE.Mesh(flashGeo, flashMat);
       mesh.visible = false;
       this.scene.add(mesh);
       this.muzzleFlashes.push({ mesh, timer: 0 });
@@ -228,12 +259,15 @@ export class VFXManager {
     p.color.setHex(color);
   }
 
-  public spawnMuzzleFlash(idx: number, pos: THREE.Vector3): void {
+  public spawnMuzzleFlash(idx: number, pos: THREE.Vector3, forwardDir?: THREE.Vector3): void {
     const mf = this.muzzleFlashes[idx % 2];
     if (!mf) return;
     mf.mesh.position.copy(pos);
+    if (forwardDir) {
+      mf.mesh.lookAt(pos.x + forwardDir.x, pos.y + forwardDir.y, pos.z + forwardDir.z);
+    }
     mf.mesh.visible = true;
-    mf.timer = 0.045;
+    mf.timer = 0.055;
   }
 
   public spawnNitroFlame(pos: THREE.Vector3, carSpeed: number): void {

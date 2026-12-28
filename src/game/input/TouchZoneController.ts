@@ -63,9 +63,11 @@ export class TouchZoneController {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
 
-    const w = window.innerWidth || 1;
+    const rect = this.overlayEl?.getBoundingClientRect();
+    const w = rect && rect.width > 0 ? rect.width : window.innerWidth || 1;
+    const localX = rect ? e.clientX - rect.left : e.clientX;
     const splitX = w * (this.settings.leftZonePercent / 100);
-    const zone: 'left' | 'right' = e.clientX <= splitX ? 'left' : 'right';
+    const zone: 'left' | 'right' = localX <= splitX ? 'left' : 'right';
 
     this.pointers.set(e.pointerId, {
       id: e.pointerId,

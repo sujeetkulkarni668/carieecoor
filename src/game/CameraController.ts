@@ -27,9 +27,9 @@ export class CameraController {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
     camera.updateProjectionMatrix();
 
-    // Low aggressive Asphalt-style chase framing: hero car fills lower-center, strong road perspective
-    const followDist = telemetry.nitroActive ? 5.25 : 4.65;
-    const followHeight = telemetry.nitroActive ? 1.50 : 1.56;
+    // Low aggressive Asphalt-style chase framing with clear sightline to both hood cannons
+    const followDist = telemetry.nitroActive ? 5.25 : 4.70;
+    const followHeight = telemetry.nitroActive ? 1.60 : 1.68;
     const lateralLag = -telemetry.lateralSpeed * 0.048;
 
     const { tangent, right } = telemetry.roadSample;

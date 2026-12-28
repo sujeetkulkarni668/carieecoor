@@ -783,9 +783,14 @@ export class SceneManager {
     }
   }
 
-  private onResize = (): void => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+  public onResize = (): void => {
+    const parent = this.renderer.domElement.parentElement;
+    const rect = parent?.getBoundingClientRect();
+    const vpW = window.visualViewport?.width ?? window.innerWidth;
+    const vpH = window.visualViewport?.height ?? window.innerHeight;
+    const w = Math.max(1, Math.round(rect && rect.width > 0 ? rect.width : vpW));
+    const h = Math.max(1, Math.round(rect && rect.height > 0 ? rect.height : vpH));
+
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.csm.updateFrustums();
