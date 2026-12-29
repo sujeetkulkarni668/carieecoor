@@ -323,16 +323,19 @@ body {
 }
 
 .enemy-hp-mini {
-  width: 34px;
-  height: 3px;
-  background: rgba(0, 0, 0, 0.6);
+  width: 38px;
+  height: 4px;
+  background: rgba(10, 14, 22, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.32);
   border-radius: 2px;
   overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
 .enemy-hp-mini > div {
   height: 100%;
-  background: #ff3355;
+  background: linear-gradient(90deg, #ff2a4d, #ff6378);
+  transition: width 80ms linear;
 }
 
 /* Announcement banner */

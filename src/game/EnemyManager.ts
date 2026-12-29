@@ -25,13 +25,20 @@ const ENEMY_COLLIDER_SHAPES: Record<EnemyType, readonly LocalShapeDef[]> = {
     { kind: 'cylinder', offset: [1.1, 0.18, 0], radius: 0.52, halfHeight: 0.08 },
   ],
   surveillance: [
-    // Flattened ovoid sensor hull + gimbal
-    { kind: 'obb', offset: [0, -0.02, 0], halfExtents: [0.58, 0.28, 0.66] },
-    // Four rotor guard discs at 45 deg
-    { kind: 'cylinder', offset: [0.622, 0.12, 0.622], radius: 0.39, halfHeight: 0.06 },
-    { kind: 'cylinder', offset: [-0.622, 0.12, 0.622], radius: 0.39, halfHeight: 0.06 },
-    { kind: 'cylinder', offset: [-0.622, 0.12, -0.622], radius: 0.39, halfHeight: 0.06 },
-    { kind: 'cylinder', offset: [0.622, 0.12, -0.622], radius: 0.39, halfHeight: 0.06 },
+    // Flattened metallic ovoid sensor hull
+    { kind: 'obb', offset: [0, 0.0, 0], halfExtents: [0.60, 0.27, 0.68] },
+    // Lower gimbal & glowing cyan scanner camera dome (previously missed below core OBB!)
+    { kind: 'sphere', offset: [0, -0.25, 0.28], radius: 0.21 },
+    // Four diagonal arm bridges (hugging dark arms without filling corner air)
+    { kind: 'sphere', offset: [0.34, 0.06, 0.34], radius: 0.14 },
+    { kind: 'sphere', offset: [-0.34, 0.06, 0.34], radius: 0.14 },
+    { kind: 'sphere', offset: [-0.34, 0.06, -0.34], radius: 0.14 },
+    { kind: 'sphere', offset: [0.34, 0.06, -0.34], radius: 0.14 },
+    // Four rotor guard discs & blades at 45 deg
+    { kind: 'cylinder', offset: [0.622, 0.12, 0.622], radius: 0.42, halfHeight: 0.085 },
+    { kind: 'cylinder', offset: [-0.622, 0.12, 0.622], radius: 0.42, halfHeight: 0.085 },
+    { kind: 'cylinder', offset: [-0.622, 0.12, -0.622], radius: 0.42, halfHeight: 0.085 },
+    { kind: 'cylinder', offset: [0.622, 0.12, -0.622], radius: 0.42, halfHeight: 0.085 },
   ],
   attack: [
     // Aft dart fuselage body
@@ -203,7 +210,8 @@ export class EnemyManager {
 
       if (e.type === 'surveillance') {
         targetLat = Math.cos(t * 0.8) * maxLat;
-        targetY = 2.9 + Math.sin(t * 1.8) * 0.45;
+        // Hover within the front autocannons' actual firing altitude (~1.93m at 30m)
+        targetY = 2.02 + Math.sin(t * 1.8) * 0.32;
       } else if (e.type === 'attack') {
         const dive = Math.sin(t * 2.0);
         targetLat = THREE.MathUtils.lerp(e.lateral, playerLateral, 0.04) + Math.sin(t * 2.6) * 2.8;
@@ -292,7 +300,7 @@ export class EnemyManager {
       type === 'helicopter'
         ? 3.8
         : type === 'surveillance'
-        ? 2.9
+        ? 2.02
         : type === 'attack'
         ? 2.2
         : 2.3;
@@ -372,7 +380,11 @@ export class EnemyManager {
     const markers: EnemyHudMarker[] = [];
     const proj = new THREE.Vector3();
     for (const e of this.enemies) {
-      proj.copy(e.pos).project(camera);
+      if (e.destroyed || e.hp <= 0) continue;
+      // Anchor indicator & HP bar clearly above the enemy silhouette (not overlapping its body)
+      const markerLift =
+        e.type === 'helicopter' ? 1.85 : e.type === 'surveillance' ? 0.82 : 0.95;
+      proj.set(e.pos.x, e.pos.y + markerLift, e.pos.z).project(camera);
       const inFront = proj.z < 1;
       if (!inFront) continue;
       const sx = (proj.x * 0.5 + 0.5) * window.innerWidth;
@@ -391,7 +403,7 @@ export class EnemyManager {
         screenX: sx,
         screenY: sy,
         inFront,
-        hpRatio: Math.max(0, e.hp / e.maxHp),
+        hpRatio: THREE.MathUtils.clamp(e.hp / Math.max(1, e.maxHp), 0, 1),
         distance: Math.round(carPos.distanceTo(e.pos)),
       });
     }
