@@ -41,6 +41,10 @@ export class UIManager {
   private hudEl!: HTMLElement;
   private mobileHudEl!: HTMLElement;
   private mobileSpeedVal!: HTMLElement;
+  private mobileHpBar!: HTMLElement;
+  private mobileHpVal!: HTMLElement;
+  private mobileAmmoBar!: HTMLElement;
+  private mobileAmmoVal!: HTMLElement;
   public touchZonesEl!: HTMLElement;
   private menuEl!: HTMLElement;
   private pauseEl!: HTMLElement;
@@ -138,9 +142,23 @@ export class UIManager {
       <!-- Invisible Mobile Touch Zones Overlay -->
       <div class="mobile-touch-zones hidden" id="mobile-touch-zones"></div>
 
-      <!-- Mobile Simplified Speed-Only HUD -->
+      <!-- Mobile Simplified HUD (Speed + minimal red HP & purple Ammo bars) -->
       <div class="mobile-hud hidden" id="mobile-hud">
         <button class="mobile-pause-btn" id="btn-mobile-pause" aria-label="Pause">II</button>
+        <div class="mobile-vitals">
+          <div class="mobile-bar-row">
+            <div class="mobile-bar-track">
+              <div class="mobile-bar-fill hp" id="mobile-hp-bar"></div>
+            </div>
+            <span class="mobile-bar-count hp" id="mobile-hp-val">100</span>
+          </div>
+          <div class="mobile-bar-row">
+            <div class="mobile-bar-track">
+              <div class="mobile-bar-fill ammo" id="mobile-ammo-bar"></div>
+            </div>
+            <span class="mobile-bar-count ammo" id="mobile-ammo-val">80</span>
+          </div>
+        </div>
         <div class="mobile-speed-box">
           <div class="mobile-speed-num" id="mobile-speed-val">0</div>
           <div class="mobile-speed-unit">KM/H</div>
@@ -352,6 +370,10 @@ export class UIManager {
     this.hudEl = this.root.querySelector('#hud')!;
     this.mobileHudEl = this.root.querySelector('#mobile-hud')!;
     this.mobileSpeedVal = this.root.querySelector('#mobile-speed-val')!;
+    this.mobileHpBar = this.root.querySelector('#mobile-hp-bar')!;
+    this.mobileHpVal = this.root.querySelector('#mobile-hp-val')!;
+    this.mobileAmmoBar = this.root.querySelector('#mobile-ammo-bar')!;
+    this.mobileAmmoVal = this.root.querySelector('#mobile-ammo-val')!;
     this.touchZonesEl = this.root.querySelector('#mobile-touch-zones')!;
     this.menuEl = this.root.querySelector('#screen-menu')!;
     this.pauseEl = this.root.querySelector('#screen-pause')!;
@@ -701,8 +723,14 @@ export class UIManager {
     this.damageFlash.classList.toggle('active', snap.damageFlash > 0.15);
 
     if (isMobile) {
-      // Mobile HUD: ONLY Speed number + KM/H underneath
+      // Mobile HUD: Speed + minimal red HP bar & purple ammo bar
       this.mobileSpeedVal.textContent = String(snap.speedKmh);
+      const hpPct = Math.max(0, Math.min(100, (snap.health / Math.max(1, snap.maxHealth)) * 100));
+      this.mobileHpBar.style.width = `${hpPct.toFixed(1)}%`;
+      this.mobileHpVal.textContent = String(Math.ceil(Math.max(0, snap.health)));
+      const ammoPct = Math.max(0, Math.min(100, (snap.ammo / Math.max(1, snap.maxAmmo)) * 100));
+      this.mobileAmmoBar.style.width = `${ammoPct.toFixed(1)}%`;
+      this.mobileAmmoVal.textContent = String(snap.ammo);
       this.markersEl.innerHTML = '';
       this.bannerEl.classList.remove('visible');
       return;

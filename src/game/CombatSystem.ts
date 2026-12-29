@@ -14,6 +14,7 @@ import {
 
 export const PLAYER_BULLET_RADIUS = 0.09;
 export const ENEMY_PROJECTILE_RADIUS = 0.32;
+export const BOSS_PROJECTILE_RADIUS = 0.44;
 
 export interface Projectile {
   mesh: THREE.Mesh;
@@ -24,6 +25,7 @@ export interface Projectile {
   life: number;
   damage: number;
   fromPlayer: boolean;
+  isBossProjectile: boolean;
   destroyed: boolean;
 }
 
@@ -51,6 +53,14 @@ export class CombatSystem {
   );
   private readonly enemyBulletMat = new THREE.MeshBasicMaterial({
     color: 0xff3355,
+  });
+  private readonly bossBulletGeo = new THREE.SphereGeometry(
+    BOSS_PROJECTILE_RADIUS,
+    12,
+    12
+  );
+  private readonly bossBulletMat = new THREE.MeshBasicMaterial({
+    color: 0xff7722,
   });
 
   private readonly _muzzleLeft = new THREE.Vector3();
@@ -85,10 +95,14 @@ export class CombatSystem {
     origin: THREE.Vector3,
     targetPos: THREE.Vector3,
     speed: number,
-    damage: number
+    damage: number,
+    isBossProjectile = false
   ): void {
     const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
-    const mesh = new THREE.Mesh(this.enemyBulletGeo, this.enemyBulletMat);
+    const mesh = new THREE.Mesh(
+      isBossProjectile ? this.bossBulletGeo : this.enemyBulletGeo,
+      isBossProjectile ? this.bossBulletMat : this.enemyBulletMat
+    );
     mesh.position.copy(origin);
     this.scene.add(mesh);
 
@@ -97,10 +111,11 @@ export class CombatSystem {
       pos: origin.clone(),
       prevPos: origin.clone(),
       vel: dir.multiplyScalar(speed),
-      radius: ENEMY_PROJECTILE_RADIUS,
+      radius: isBossProjectile ? BOSS_PROJECTILE_RADIUS : ENEMY_PROJECTILE_RADIUS,
       life: 3.4,
       damage,
       fromPlayer: false,
+      isBossProjectile,
       destroyed: false,
     });
   }
@@ -156,107 +171,111 @@ export class CombatSystem {
       }
     }
 
-    // Continuous relative-motion swept-sphere collision checks:
-    // 1. Player bullets vs incoming enemy projectiles (exact combined radius 0.41m)
-    // 2. Player bullets vs enemy / threat compound colliders
-    // 3. Enemy projectiles vs player 6-part hypercar compound collider (or shield dome)
+    // Two-pass continuous relative-motion swept-sphere collision checks:
+    // Pass 1: Player bullets ALWAYS intercept enemy/boss projectiles FIRST
+    //         (prevents older-index enemy bullets hitting the car on the same frame they are shot down!)
+    //         and then test enemy/threat compound colliders.
     for (const p of this.projectiles) {
+      if (p.destroyed || !p.fromPlayer) continue;
+
+      // Enemy & boss projectile interception with exact relative displacement
+      for (const ep of this.projectiles) {
+        if (ep.destroyed || ep.fromPlayer) continue;
+        this._relP0.set(
+          p.prevPos.x + (ep.pos.x - ep.prevPos.x),
+          p.prevPos.y + (ep.pos.y - ep.prevPos.y),
+          p.prevPos.z + (ep.pos.z - ep.prevPos.z)
+        );
+        this._epSphere.center.copy(ep.pos);
+        this._epSphere.radius = ep.radius;
+        if (
+          testSweptSphereVsSphere(
+            this._relP0,
+            p.pos,
+            p.radius,
+            this._epSphere,
+            this._hit
+          )
+        ) {
+          this._contactPt.set(
+            this._hit.point.x - (ep.pos.x - ep.prevPos.x) * (1 - this._hit.t),
+            this._hit.point.y - (ep.pos.y - ep.prevPos.y) * (1 - this._hit.t),
+            this._hit.point.z - (ep.pos.z - ep.prevPos.z) * (1 - this._hit.t)
+          );
+          ep.destroyed = true;
+          p.destroyed = true;
+          onDebugContact?.(this._contactPt);
+          this.vfx.spawnBulletImpact(this._contactPt, ep.isBossProjectile);
+          if (ep.isBossProjectile) {
+            this.vfx.spawnSparks(this._contactPt, 10);
+          }
+          this.audio.playImpact();
+          state.addScore(ep.isBossProjectile ? 40 : 25);
+          break;
+        }
+      }
       if (p.destroyed) continue;
 
-      if (p.fromPlayer) {
-        // Enemy projectile interception with exact relative displacement
-        for (const ep of this.projectiles) {
-          if (ep.destroyed || ep.fromPlayer) continue;
-          this._relP0.set(
-            p.prevPos.x + (ep.pos.x - ep.prevPos.x),
-            p.prevPos.y + (ep.pos.y - ep.prevPos.y),
-            p.prevPos.z + (ep.pos.z - ep.prevPos.z)
-          );
-          this._epSphere.center.copy(ep.pos);
-          this._epSphere.radius = ep.radius;
-          if (
-            testSweptSphereVsSphere(
-              this._relP0,
-              p.pos,
-              p.radius,
-              this._epSphere,
-              this._hit
-            )
-          ) {
-            this._contactPt.set(
-              this._hit.point.x - (ep.pos.x - ep.prevPos.x) * (1 - this._hit.t),
-              this._hit.point.y - (ep.pos.y - ep.prevPos.y) * (1 - this._hit.t),
-              this._hit.point.z - (ep.pos.z - ep.prevPos.z) * (1 - this._hit.t)
-            );
-            ep.destroyed = true;
-            p.destroyed = true;
-            onDebugContact?.(this._contactPt);
-            this.vfx.spawnBulletImpact(this._contactPt, false);
-            this.audio.playImpact();
-            state.addScore(25);
-            break;
-          }
-        }
-        if (p.destroyed) continue;
-
-        // Airborne enemies & threats (compound narrow-phase)
-        for (const t of targets) {
-          const tCol = t.getCollider();
-          if (!tCol.enabled) continue;
-          const tPos = t.getPosition();
-          const tPrev = t.getPrevPosition();
-          const dtx = tPos.x - tPrev.x;
-          const dty = tPos.y - tPrev.y;
-          const dtz = tPos.z - tPrev.z;
-          this._relP0.set(p.prevPos.x + dtx, p.prevPos.y + dty, p.prevPos.z + dtz);
-          if (
-            testSweptSphereVsCompound(
-              this._relP0,
-              p.pos,
-              p.radius,
-              tCol,
-              this._hit
-            )
-          ) {
-            this._contactPt.set(
-              this._hit.point.x - dtx * (1 - this._hit.t),
-              this._hit.point.y - dty * (1 - this._hit.t),
-              this._hit.point.z - dtz * (1 - this._hit.t)
-            );
-            onDebugContact?.(this._contactPt);
-            this.vfx.spawnBulletImpact(this._contactPt, true);
-            this.audio.playImpact();
-            t.takeDamage(p.damage);
-            p.destroyed = true;
-            break;
-          }
-        }
-      } else {
-        // Enemy projectile vs player car (relative swept sphere vs compound OBBs / shield sphere)
-        this._relP0.set(
-          p.prevPos.x + carDeltaX,
-          p.prevPos.y + carDeltaY,
-          p.prevPos.z + carDeltaZ
-        );
+      // Airborne enemies & threats (compound narrow-phase)
+      for (const t of targets) {
+        const tCol = t.getCollider();
+        if (!tCol.enabled) continue;
+        const tPos = t.getPosition();
+        const tPrev = t.getPrevPosition();
+        const dtx = tPos.x - tPrev.x;
+        const dty = tPos.y - tPrev.y;
+        const dtz = tPos.z - tPrev.z;
+        this._relP0.set(p.prevPos.x + dtx, p.prevPos.y + dty, p.prevPos.z + dtz);
         if (
           testSweptSphereVsCompound(
             this._relP0,
             p.pos,
             p.radius,
-            playerCollider,
+            tCol,
             this._hit
           )
         ) {
           this._contactPt.set(
-            this._hit.point.x - carDeltaX * (1 - this._hit.t),
-            this._hit.point.y - carDeltaY * (1 - this._hit.t),
-            this._hit.point.z - carDeltaZ * (1 - this._hit.t)
+            this._hit.point.x - dtx * (1 - this._hit.t),
+            this._hit.point.y - dty * (1 - this._hit.t),
+            this._hit.point.z - dtz * (1 - this._hit.t)
           );
           onDebugContact?.(this._contactPt);
-          this.vfx.spawnBulletImpact(this._contactPt, false);
-          onPlayerHit(p.damage);
+          this.vfx.spawnBulletImpact(this._contactPt, true);
+          this.audio.playImpact();
+          t.takeDamage(p.damage);
           p.destroyed = true;
+          break;
         }
+      }
+    }
+
+    // Pass 2: Surviving enemy/boss projectiles vs player 6-part hypercar compound collider (or shield dome)
+    for (const p of this.projectiles) {
+      if (p.destroyed || p.fromPlayer) continue;
+      this._relP0.set(
+        p.prevPos.x + carDeltaX,
+        p.prevPos.y + carDeltaY,
+        p.prevPos.z + carDeltaZ
+      );
+      if (
+        testSweptSphereVsCompound(
+          this._relP0,
+          p.pos,
+          p.radius,
+          playerCollider,
+          this._hit
+        )
+      ) {
+        this._contactPt.set(
+          this._hit.point.x - carDeltaX * (1 - this._hit.t),
+          this._hit.point.y - carDeltaY * (1 - this._hit.t),
+          this._hit.point.z - carDeltaZ * (1 - this._hit.t)
+        );
+        onDebugContact?.(this._contactPt);
+        this.vfx.spawnBulletImpact(this._contactPt, false);
+        onPlayerHit(p.damage);
+        p.destroyed = true;
       }
     }
 
@@ -307,6 +326,7 @@ export class CombatSystem {
         life: 1.35,
         damage: 12,
         fromPlayer: true,
+        isBossProjectile: false,
         destroyed: false,
       });
     }

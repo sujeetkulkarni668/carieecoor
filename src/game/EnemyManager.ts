@@ -62,6 +62,18 @@ const ENEMY_COLLIDER_SHAPES: Record<EnemyType, readonly LocalShapeDef[]> = {
   ],
 };
 
+/**
+ * Minimum forward engagement distance (metres ahead of car) per enemy type so
+ * the player's fixed-elevation hood autocannons (y = 0.668 + 0.042 * d) never
+ * shoot cleanly underneath enemies solely because they hovered too close.
+ */
+const MIN_ENGAGE_DIST: Record<EnemyType, number> = {
+  combat: 32,       // bullet y >= 1.96m vs combat hover 1.95..2.65m
+  surveillance: 28, // bullet y >= 1.79m vs grey drone 1.70..2.34m (scanner down to 1.24m)
+  attack: 32,       // bullet y >= 1.96m vs attack hover 1.90..3.70m
+  helicopter: 35,   // bullet y >= 2.09m vs locked boss hover 2.40m
+};
+
 export interface ActiveEnemy extends Targetable {
   id: number;
   type: EnemyType;
@@ -212,11 +224,13 @@ export class EnemyManager {
         targetLat = Math.cos(t * 0.8) * maxLat;
         // Hover within the front autocannons' actual firing altitude (~1.93m at 30m)
         targetY = 2.02 + Math.sin(t * 1.8) * 0.32;
+        targetAhead = 30;
       } else if (e.type === 'attack') {
         const dive = Math.sin(t * 2.0);
         targetLat = THREE.MathUtils.lerp(e.lateral, playerLateral, 0.04) + Math.sin(t * 2.6) * 2.8;
         targetY = 1.9 + (dive > 0 ? dive * 1.8 : 0);
-        targetAhead = 22 + Math.cos(t * 1.5) * 6;
+        // Kept >= 32m ahead so attack drones stay inside fixed-elevation bullet arc
+        targetAhead = 36 + Math.cos(t * 1.5) * 4;
       } else if (e.type === 'helicopter') {
         // Boss gunship: strictly locked altitude + 25% slower horizontal/depth speeds (0.75x)
         targetLat = Math.sin(t * (0.52 * 0.75)) * maxLat;
@@ -224,8 +238,14 @@ export class EnemyManager {
         targetAhead = 42 + Math.sin(t * (0.65 * 0.75)) * 7;
       }
 
+      const minDist = MIN_ENGAGE_DIST[e.type];
+      targetAhead = Math.max(minDist, targetAhead);
+
       const speedScale = e.type === 'helicopter' ? 0.75 : 1.0;
-      e.sOffset = THREE.MathUtils.lerp(e.sOffset, targetAhead, 1 - Math.exp(-3.2 * speedScale * dt));
+      e.sOffset = Math.max(
+        minDist,
+        THREE.MathUtils.lerp(e.sOffset, targetAhead, 1 - Math.exp(-3.2 * speedScale * dt))
+      );
       e.lateral = THREE.MathUtils.lerp(e.lateral, targetLat, 1 - Math.exp(-2.8 * speedScale * dt));
 
       e.prevPos.copy(e.pos);
@@ -252,9 +272,12 @@ export class EnemyManager {
         const dmg = e.type === 'helicopter' ? 14 * 0.7 * 0.8 : e.type === 'attack' ? 10 : 7;
 
         if (e.type === 'helicopter') {
-          // Dual rocket-pod twin shot
-          combat.spawnEnemyProjectile(e.pos.clone().add(new THREE.Vector3(-1.2, -0.3, 0)), aimPos, projSpeed, dmg);
-          combat.spawnEnemyProjectile(e.pos.clone().add(new THREE.Vector3(1.2, -0.3, 0)), aimPos, projSpeed, dmg);
+          // Dual rocket-pod twin shot aligned to helicopter's facing right axis (destroyable boss orbs)
+          const podRight = new THREE.Vector3(1, 0, 0).applyQuaternion(e.mesh.quaternion);
+          const podL = e.pos.clone().addScaledVector(podRight, -0.68).add(new THREE.Vector3(0, -0.22, 0));
+          const podR = e.pos.clone().addScaledVector(podRight, 0.68).add(new THREE.Vector3(0, -0.22, 0));
+          combat.spawnEnemyProjectile(podL, aimPos, projSpeed, dmg, true);
+          combat.spawnEnemyProjectile(podR, aimPos, projSpeed, dmg, true);
           e.fireTimer = 1.35;
         } else if (e.type === 'attack') {
           combat.spawnEnemyProjectile(e.pos.clone(), aimPos, projSpeed + 6, dmg);
@@ -301,8 +324,8 @@ export class EnemyManager {
         : type === 'surveillance'
         ? 30
         : type === 'attack'
-        ? 25
-        : 32;
+        ? 36
+        : 34;
 
     const hoverHeight =
       type === 'helicopter'
