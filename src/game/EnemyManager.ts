@@ -218,19 +218,26 @@ export class EnemyManager {
         targetY = 1.9 + (dive > 0 ? dive * 1.8 : 0);
         targetAhead = 22 + Math.cos(t * 1.5) * 6;
       } else if (e.type === 'helicopter') {
-        targetLat = Math.sin(t * 0.52) * maxLat;
-        targetY = 3.8 + Math.sin(t * 1.2) * 0.5;
-        targetAhead = 42 + Math.sin(t * 0.65) * 7;
+        // Boss gunship: strictly locked altitude + 25% slower horizontal/depth speeds (0.75x)
+        targetLat = Math.sin(t * (0.52 * 0.75)) * maxLat;
+        targetY = e.hoverHeight;
+        targetAhead = 42 + Math.sin(t * (0.65 * 0.75)) * 7;
       }
 
-      e.sOffset = THREE.MathUtils.lerp(e.sOffset, targetAhead, 1 - Math.exp(-3.2 * dt));
-      e.lateral = THREE.MathUtils.lerp(e.lateral, targetLat, 1 - Math.exp(-2.8 * dt));
+      const speedScale = e.type === 'helicopter' ? 0.75 : 1.0;
+      e.sOffset = THREE.MathUtils.lerp(e.sOffset, targetAhead, 1 - Math.exp(-3.2 * speedScale * dt));
+      e.lateral = THREE.MathUtils.lerp(e.lateral, targetLat, 1 - Math.exp(-2.8 * speedScale * dt));
 
       e.prevPos.copy(e.pos);
       const worldPos = roadPath.roadToWorld(playerS + e.sOffset, e.lateral, 0);
       e.pos.x = worldPos.x;
       e.pos.z = worldPos.z;
-      e.pos.y = THREE.MathUtils.lerp(e.pos.y, targetY, 1 - Math.exp(-4.0 * dt));
+      if (e.type === 'helicopter') {
+        // Boss must never move vertically during spawn, combat, or evasive maneuvers
+        e.pos.y = e.hoverHeight;
+      } else {
+        e.pos.y = THREE.MathUtils.lerp(e.pos.y, targetY, 1 - Math.exp(-4.0 * dt));
+      }
 
       e.mesh.position.copy(e.pos);
       e.mesh.lookAt(carPos.x, carPos.y + 0.8, carPos.z);
@@ -241,7 +248,8 @@ export class EnemyManager {
       if (e.fireTimer <= 0) {
         const aimPos = carPos.clone().add(new THREE.Vector3(0, 0.65, 0));
         const projSpeed = carSpeed + (e.type === 'helicopter' ? 54 : 42);
-        const dmg = e.type === 'helicopter' ? 14 : e.type === 'attack' ? 10 : 7;
+        // Boss bullet damage reduced by exactly 30% (14 * 0.70 = 9.8); normal drones unchanged
+        const dmg = e.type === 'helicopter' ? 14 * 0.7 : e.type === 'attack' ? 10 : 7;
 
         if (e.type === 'helicopter') {
           // Dual rocket-pod twin shot
@@ -307,10 +315,11 @@ export class EnemyManager {
 
     const samp = roadPath.sampleAt(playerS + targetAheadDist + 45);
     const lateral = (Math.random() * 2 - 1) * Math.max(2.5, samp.halfWidth - 2.0);
+    // Spawn boss horizontally at its locked combat altitude (zero vertical entry drop)
     const pos = roadPath.roadToWorld(
       playerS + targetAheadDist + 45,
       lateral,
-      hoverHeight + 4
+      type === 'helicopter' ? hoverHeight : hoverHeight + 4
     );
     mesh.position.copy(pos);
     this.scene.add(mesh);
