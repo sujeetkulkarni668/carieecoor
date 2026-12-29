@@ -306,7 +306,7 @@ export class EnemyManager {
 
     const hoverHeight =
       type === 'helicopter'
-        ? 3.8
+        ? 2.4
         : type === 'surveillance'
         ? 2.02
         : type === 'attack'
