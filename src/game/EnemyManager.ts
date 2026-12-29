@@ -81,85 +81,12 @@ export class EnemyManager {
   private rotorSoundTimer = 0;
 
   private readonly templates = new Map<EnemyType, THREE.Group>();
-  private readonly glowHaloTex: THREE.CanvasTexture;
-  private readonly droneRingGeo = new THREE.TorusGeometry(1.0, 0.022, 8, 36);
 
   constructor(
     private readonly scene: THREE.Scene,
     private readonly vfx: VFXManager,
     private readonly audio: AudioManager
-  ) {
-    this.glowHaloTex = this.createRedWarningGlowTexture();
-  }
-
-  /**
-   * Restrained radial crimson identification halo placed behind each enemy drone
-   * so drones separate clearly from skyscrapers, hills, fog, and dark skies.
-   */
-  private createRedWarningGlowTexture(): THREE.CanvasTexture {
-    const size = 256;
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const ctx = c.getContext('2d')!;
-    const h = size * 0.5;
-    const grad = ctx.createRadialGradient(h, h, h * 0.14, h, h, h);
-    grad.addColorStop(0.0, 'rgba(255, 36, 62, 0.72)');
-    grad.addColorStop(0.28, 'rgba(255, 22, 48, 0.42)');
-    grad.addColorStop(0.58, 'rgba(210, 12, 34, 0.14)');
-    grad.addColorStop(1.0, 'rgba(180, 0, 20, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  private attachWarningAura(mesh: THREE.Group, type: EnemyType): void {
-    const aura = new THREE.Group();
-    aura.name = 'enemy_glow_aura';
-
-    const isHeli = type === 'helicopter';
-    const haloScale =
-      type === 'helicopter' ? 6.4 : type === 'attack' ? 4.6 : type === 'combat' ? 4.3 : 3.8;
-    const baseOpacity = isHeli ? 0.34 : 0.72;
-
-    const haloMat = new THREE.SpriteMaterial({
-      map: this.glowHaloTex,
-      color: 0xff2640,
-      transparent: true,
-      opacity: baseOpacity,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    });
-    const halo = new THREE.Sprite(haloMat);
-    halo.name = 'aura_halo';
-    halo.scale.set(haloScale, haloScale * (isHeli ? 0.68 : 0.86), 1);
-    halo.position.set(0, 0.06, isHeli ? -1.1 : -0.45);
-    halo.userData.baseOpacity = baseOpacity;
-    aura.add(halo);
-
-    // Subtle soft atmospheric red contour ring behind each drone (never looks like a UI crosshair)
-    if (!isHeli) {
-      const ringRadius = type === 'attack' ? 1.26 : type === 'combat' ? 1.20 : 1.06;
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xff2b44,
-        transparent: true,
-        opacity: 0.22,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        fog: false,
-      });
-      const ring = new THREE.Mesh(this.droneRingGeo, ringMat);
-      ring.name = 'aura_ring';
-      ring.scale.setScalar(ringRadius);
-      ring.position.set(0, 0.04, -0.38);
-      ring.userData.baseOpacity = 0.22;
-      aura.add(ring);
-    }
-
-    mesh.add(aura);
-  }
+  ) {}
 
   public async init(assets: AssetManager): Promise<void> {
     const map: [EnemyType, string][] = [
@@ -264,7 +191,7 @@ export class EnemyManager {
         continue;
       }
 
-      this.animateRotors(e, dt, timeSec);
+      this.animateRotors(e, dt);
 
       const t = timeSec + e.phaseOffset;
       const roadAhead = roadPath.sampleAt(playerS + e.targetAheadDist);
@@ -332,7 +259,7 @@ export class EnemyManager {
     return this.enemies.some((e) => e.type === 'helicopter');
   }
 
-  private animateRotors(e: ActiveEnemy, dt: number, timeSec: number): void {
+  private animateRotors(e: ActiveEnemy, dt: number): void {
     const main = e.mesh.getObjectByName('main_rotor');
     const tail = e.mesh.getObjectByName('tail_rotor');
     if (main) main.rotation.y += dt * 26;
@@ -340,22 +267,6 @@ export class EnemyManager {
     for (let i = 0; i < 4; i++) {
       const r = e.mesh.getObjectByName(`rotor_${i}`);
       if (r) r.rotation.y += dt * 32;
-    }
-
-    // Gentle tactical pulse on red identification aura
-    const aura = e.mesh.getObjectByName('enemy_glow_aura');
-    if (aura) {
-      const pulse = 0.88 + Math.sin(timeSec * 4.8 + e.phaseOffset) * 0.12;
-      const halo = aura.getObjectByName('aura_halo') as THREE.Sprite | undefined;
-      if (halo) {
-        (halo.material as THREE.SpriteMaterial).opacity =
-          (halo.userData.baseOpacity ?? 0.55) * pulse;
-      }
-      const ring = aura.getObjectByName('aura_ring') as THREE.Mesh | undefined;
-      if (ring) {
-        (ring.material as THREE.MeshBasicMaterial).opacity =
-          (ring.userData.baseOpacity ?? 0.52) * pulse;
-      }
     }
   }
 
@@ -367,7 +278,6 @@ export class EnemyManager {
   ): void {
     const template = this.templates.get(type);
     const mesh = template ? template.clone(true) : buildEnemyModel(type);
-    this.attachWarningAura(mesh, type);
 
     const targetAheadDist =
       type === 'helicopter'
