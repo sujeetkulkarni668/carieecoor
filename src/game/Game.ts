@@ -219,6 +219,7 @@ export class Game {
 
   private startGame(): void {
     this.audio.unlock();
+    this.audio.startBgMusic(true);
     if (this.inputMgr.controlMode === 'mobile') {
       void this.inputMgr.mobile.enableSensors();
     }
@@ -243,12 +244,14 @@ export class Game {
     if (this.state.phase !== 'playing') return;
     this.state.phase = 'paused';
     this.inputMgr.setPlaying(false);
+    this.audio.pauseBgMusic();
     this.audio.updateDrivingAudio(false, 0, false, false);
   }
 
   private resumeGame(): void {
     if (this.state.phase !== 'paused') return;
     this.audio.unlock();
+    this.audio.resumeBgMusic();
     this.state.phase = 'playing';
     this.inputMgr.setPlaying(true);
     this.lastTime = performance.now();
@@ -268,6 +271,7 @@ export class Game {
     this.obstacles.reset();
     this.pickups.reset();
     this.vfx.clear();
+    this.audio.stopBgMusic();
     this.audio.updateDrivingAudio(false, 0, false, false);
   }
 
@@ -327,6 +331,7 @@ export class Game {
       this.vfx.spawnExplosion(this.car.group.position, true);
       this.audio.playExplosion(true);
       this.audio.playGameOver();
+      this.audio.stopBgMusic();
       this.audio.updateDrivingAudio(false, 0, false, false);
     }
   }
@@ -675,6 +680,7 @@ export class Game {
     this.world.dispose();
     this.threats.dispose();
     this.collisionDebug.dispose();
+    this.audio.stopBgMusic();
     this.sceneMgr.dispose();
   }
 }

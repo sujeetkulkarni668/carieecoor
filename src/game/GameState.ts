@@ -28,6 +28,7 @@ export interface AudioSettings {
   masterVolume: number;
   sfxVolume: number;
   engineVolume: number;
+  musicVolume?: number;
   muted: boolean;
 }
 

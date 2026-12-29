@@ -9,6 +9,9 @@ export class AudioManager {
   private masterGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private engineGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
+  private bgMusic: HTMLAudioElement | null = null;
+  private bgMusicConnected = false;
 
   private engineOsc1: OscillatorNode | null = null;
   private engineOsc2: OscillatorNode | null = null;
@@ -22,6 +25,7 @@ export class AudioManager {
     masterVolume: 0.75,
     sfxVolume: 0.85,
     engineVolume: 0.55,
+    musicVolume: 0.06, // subtle car-radio bed well below engine (~0.14 eff) & gunfire/explosions (0.15-0.47 eff)
     muted: false,
   };
 
@@ -45,14 +49,84 @@ export class AudioManager {
     this.masterGain = this.ctx.createGain();
     this.sfxGain = this.ctx.createGain();
     this.engineGain = this.ctx.createGain();
+    this.musicGain = this.ctx.createGain();
 
     this.sfxGain.connect(this.masterGain);
     this.engineGain.connect(this.masterGain);
+    this.musicGain.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
+    this.initBgMusicElement();
     this.noiseBuffer = this.createNoiseBuffer(2.0);
     this.setupContinuousLoops();
     this.applyVolumes();
+  }
+
+  private initBgMusicElement(): void {
+    if (!this.bgMusic) {
+      const el = new Audio('./assets/audio/bg_music.mp3');
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 1.0;
+      this.bgMusic = el;
+    }
+    if (this.ctx && this.musicGain && !this.bgMusicConnected) {
+      try {
+        const src = this.ctx.createMediaElementSource(this.bgMusic);
+        // Subtle warm cabin roll-off so SFX transients (gunfire, impacts) cut clearly on top
+        const radioFilter = this.ctx.createBiquadFilter();
+        radioFilter.type = 'lowpass';
+        radioFilter.frequency.value = 5200;
+        radioFilter.Q.value = 0.5;
+        src.connect(radioFilter);
+        radioFilter.connect(this.musicGain);
+        this.bgMusicConnected = true;
+      } catch {
+        // Fallback to HTMLAudioElement.volume if MediaElementSource cannot attach
+        this.bgMusicConnected = false;
+      }
+    }
+  }
+
+  public startBgMusic(restart = false): void {
+    this.unlock();
+    this.initBgMusicElement();
+    if (!this.bgMusic) return;
+    if (restart) {
+      try {
+        this.bgMusic.currentTime = 0;
+      } catch {
+        // Ignore seek errors before metadata loads
+      }
+    }
+    this.applyVolumes();
+    void this.bgMusic.play().catch(() => {
+      // Autoplay blocked until next user interaction
+    });
+  }
+
+  public pauseBgMusic(): void {
+    this.bgMusic?.pause();
+  }
+
+  public resumeBgMusic(): void {
+    if (!this.bgMusic) {
+      this.startBgMusic(false);
+      return;
+    }
+    this.unlock();
+    this.applyVolumes();
+    void this.bgMusic.play().catch(() => {});
+  }
+
+  public stopBgMusic(): void {
+    if (!this.bgMusic) return;
+    this.bgMusic.pause();
+    try {
+      this.bgMusic.currentTime = 0;
+    } catch {
+      // Ignore seek errors
+    }
   }
 
   private createNoiseBuffer(seconds: number): AudioBuffer {
@@ -126,11 +200,20 @@ export class AudioManager {
   }
 
   public applyVolumes(): void {
+    const musicVol = this.settings.musicVolume ?? 0.06;
+    if (this.bgMusic && !this.bgMusicConnected) {
+      this.bgMusic.volume = this.settings.muted
+        ? 0
+        : Math.max(0, Math.min(1, this.settings.masterVolume * musicVol));
+    } else if (this.bgMusic) {
+      this.bgMusic.volume = 1.0;
+    }
     if (!this.ctx || !this.masterGain || !this.sfxGain || !this.engineGain) return;
     const master = this.settings.muted ? 0 : this.settings.masterVolume;
     this.masterGain.gain.setTargetAtTime(master, this.ctx.currentTime, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume, this.ctx.currentTime, 0.03);
     this.engineGain.gain.setTargetAtTime(this.settings.engineVolume, this.ctx.currentTime, 0.03);
+    this.musicGain?.gain.setTargetAtTime(musicVol, this.ctx.currentTime, 0.08);
   }
 
   public updateDrivingAudio(
