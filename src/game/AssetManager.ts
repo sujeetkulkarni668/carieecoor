@@ -886,9 +886,9 @@ export class AssetManager {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#d99616';
+    ctx.fillStyle = '#ffaa14';
     ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = '#181a1f';
+    ctx.fillStyle = '#15181d';
     for (let i = -size; i < size * 2; i += 48) {
       ctx.beginPath();
       ctx.moveTo(i, 0);

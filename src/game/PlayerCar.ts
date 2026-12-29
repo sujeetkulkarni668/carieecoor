@@ -7,7 +7,36 @@ import {
   CarTextureSet,
   extractCarRig,
 } from './models/CarModelBuilder';
-import { BoxCollider } from './PhysicsCollision';
+import {
+  BoxCollider,
+  CollisionLayer,
+  CompoundCollider,
+  LocalShapeDef,
+} from './PhysicsCollision';
+
+/**
+ * Six-part fitted compound collider matching the sculpted hypercar body,
+ * low nose/splitter, narrow canopy dome, rear haunches, and rear wing.
+ * Local frame: -Z forward, +Y up (mirrors hypercar chassis rig).
+ */
+const PLAYER_COLLIDER_SHAPES: readonly LocalShapeDef[] = [
+  // Front low nose & splitter wedge
+  { kind: 'obb', offset: [0, 0.25, -1.92], halfExtents: [0.86, 0.14, 0.40] },
+  // Front fenders, hood & dual hood-mounted gun housings
+  { kind: 'obb', offset: [0, 0.44, -1.14], halfExtents: [1.02, 0.25, 0.56] },
+  // Center cabin tub, doors & side skirts
+  { kind: 'obb', offset: [0, 0.46, 0.18], halfExtents: [1.05, 0.28, 0.78] },
+  // Narrow cockpit greenhouse / canopy roof (trimmed to roofline)
+  { kind: 'obb', offset: [0, 0.89, 0.14], halfExtents: [0.58, 0.16, 0.56] },
+  // Rear fenders, engine deck & diffuser
+  { kind: 'obb', offset: [0, 0.48, 1.56], halfExtents: [1.06, 0.33, 0.74] },
+  // Rear aerodynamic wing airfoil
+  { kind: 'obb', offset: [0, 0.97, 2.00], halfExtents: [0.97, 0.10, 0.24] },
+];
+
+const PLAYER_SHIELD_SHAPES: readonly LocalShapeDef[] = [
+  { kind: 'sphere', offset: [0, 0.72, 0], radius: 2.55 },
+];
 
 function loadTex(
   loader: THREE.TextureLoader,
@@ -148,6 +177,25 @@ export class PlayerCar {
   private gunRecoilLeft = 0;
   private gunRecoilRight = 0;
   private readonly wheelRadius = 0.372;
+
+  public readonly chassisCollider = new CompoundCollider(
+    PLAYER_COLLIDER_SHAPES,
+    CollisionLayer.PLAYER,
+    CollisionLayer.ENEMY |
+      CollisionLayer.OBSTACLE |
+      CollisionLayer.PICKUP |
+      CollisionLayer.ENEMY_PROJECTILE |
+      CollisionLayer.THREAT
+  );
+  public readonly shieldCollider = new CompoundCollider(
+    PLAYER_SHIELD_SHAPES,
+    CollisionLayer.PLAYER,
+    CollisionLayer.ENEMY_PROJECTILE | CollisionLayer.THREAT
+  );
+  private readonly prevPosition = new THREE.Vector3();
+  private hasPrevPosition = false;
+  private readonly _syncPos = new THREE.Vector3();
+  private readonly _syncQuat = new THREE.Quaternion();
 
   constructor() {
     const shieldGeo = new THREE.SphereGeometry(2.95, 32, 24);
@@ -615,9 +663,64 @@ export class PlayerCar {
       this.shieldMesh.visible = true;
       this.shieldMat.opacity = 0.24 + Math.sin(timeSec * 10) * 0.06;
       this.shieldMesh.rotation.y += dt * 1.4;
+      this.shieldCollider.enabled = true;
     } else {
       this.shieldMesh.visible = false;
+      this.shieldCollider.enabled = false;
     }
+  }
+
+  public resetColliderHistory(): void {
+    this.hasPrevPosition = false;
+    this.syncColliders(true);
+  }
+
+  /**
+   * Syncs the 6-part hypercar compound collider to the chassis' exact world transform
+   * (road yaw + drift yaw + suspension pitch, roll & heave) and records previous position
+   * for continuous relative swept collision tests.
+   */
+  public syncColliders(snapPrev = false): void {
+    if (snapPrev || !this.hasPrevPosition) {
+      this.prevPosition.copy(this.group.position);
+      this.hasPrevPosition = true;
+    }
+
+    this.group.updateMatrixWorld(true);
+    if (this.rig?.chassis) {
+      this.rig.chassis.getWorldPosition(this._syncPos);
+      this.rig.chassis.getWorldQuaternion(this._syncQuat);
+      this.chassisCollider.syncFromQuaternion(this._syncPos, this._syncQuat);
+    } else {
+      this.chassisCollider.syncFromPosYaw(
+        this.group.position,
+        this.group.rotation.y
+      );
+    }
+    this.shieldCollider.syncFromPosYaw(
+      this.group.position,
+      this.group.rotation.y + (this.rig ? this.rig.root.rotation.y : 0)
+    );
+  }
+
+  /**
+   * Captures current car position as prevPosition BEFORE moving `group.position` this frame.
+   */
+  public recordPrevPosition(): void {
+    this.prevPosition.copy(this.group.position);
+    this.hasPrevPosition = true;
+  }
+
+  public getCompoundCollider(): CompoundCollider {
+    return this.chassisCollider;
+  }
+
+  public getShieldCollider(): CompoundCollider {
+    return this.shieldCollider;
+  }
+
+  public getPrevPosition(): THREE.Vector3 {
+    return this.prevPosition;
   }
 
   public getCollider(): BoxCollider {

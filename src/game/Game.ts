@@ -3,6 +3,7 @@ import { AirborneThreatManager } from './AirborneThreatManager';
 import { AssetManager } from './AssetManager';
 import { AudioManager } from './AudioManager';
 import { CameraController } from './CameraController';
+import { CollisionDebugRenderer } from './CollisionDebugRenderer';
 import { CombatSystem, Targetable } from './CombatSystem';
 import { EnemyManager } from './EnemyManager';
 import {
@@ -13,8 +14,11 @@ import {
 } from './GameState';
 import { InputManager } from './input/InputManager';
 import { MobileFullscreenManager } from './input/MobileFullscreenManager';
-import { ObstacleManager } from './ObstacleManager';
-import { testOrientedBoxVsAABB } from './PhysicsCollision';
+import { ActiveObstacle, ObstacleManager } from './ObstacleManager';
+import {
+  createEmptyHit,
+  testCompoundVsCompound,
+} from './PhysicsCollision';
 import { PickupManager } from './PickupManager';
 import { PlayerCar } from './PlayerCar';
 import { SceneManager } from './SceneManager';
@@ -42,6 +46,7 @@ export class Game {
   private readonly threats: AirborneThreatManager;
   private readonly obstacles: ObstacleManager;
   private readonly pickups: PickupManager;
+  private readonly collisionDebug: CollisionDebugRenderer;
   private readonly ui: UIManager;
 
   private rafId = 0;
@@ -51,6 +56,11 @@ export class Game {
   private readonly _tmpV1 = new THREE.Vector3();
   private readonly _tmpV2 = new THREE.Vector3();
   private readonly _forwardDir = new THREE.Vector3();
+  private readonly _nearbyObstacles: ActiveObstacle[] = [];
+  private readonly _collisionHit = createEmptyHit();
+  private readonly _onDebugContact = (pt: THREE.Vector3): void => {
+    this.collisionDebug.recordContact(pt);
+  };
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.sceneMgr = new SceneManager(canvas);
@@ -66,6 +76,7 @@ export class Game {
     );
     this.obstacles = new ObstacleManager(this.sceneMgr.scene);
     this.pickups = new PickupManager(this.sceneMgr.scene, this.vfx, this.audio);
+    this.collisionDebug = new CollisionDebugRenderer(this.sceneMgr.scene);
 
     if (this.inputMgr.controlMode === 'mobile') {
       this.sceneMgr.setQuality(this.inputMgr.mobileSettings.mobileQuality);
@@ -173,6 +184,14 @@ export class Game {
     this.loop(this.lastTime);
   }
 
+  public setCollisionDebug(enabled: boolean): void {
+    this.collisionDebug.setEnabled(enabled);
+  }
+
+  public isCollisionDebugEnabled(): boolean {
+    return this.collisionDebug.enabled;
+  }
+
   public getQATelemetry() {
     return {
       phase: this.state.phase,
@@ -210,6 +229,7 @@ export class Game {
     this.vehicle.reset(this.world.roadPath);
     this.car.group.position.copy(this.vehicle.position);
     this.car.group.rotation.y = this.vehicle.roadYaw;
+    this.car.resetColliderHistory();
     this.combat.reset();
     this.enemies.reset();
     this.threats.reset();
@@ -241,6 +261,7 @@ export class Game {
     this.vehicle.reset(this.world.roadPath);
     this.car.group.position.copy(this.vehicle.position);
     this.car.group.rotation.y = 0;
+    this.car.resetColliderHistory();
     this.combat.reset();
     this.enemies.reset();
     this.threats.reset();
@@ -251,6 +272,12 @@ export class Game {
   }
 
   private onGlobalKeyDown = (e: KeyboardEvent): void => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (e.code === 'F3' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+      e.preventDefault();
+      this.collisionDebug.setEnabled(!this.collisionDebug.enabled);
+      return;
+    }
     if (this.controls.pause.includes(e.code)) {
       if (this.state.phase === 'playing') this.pauseGame();
       else if (this.state.phase === 'paused') this.resumeGame();
@@ -379,6 +406,7 @@ export class Game {
       () => this.audio.playNitroActivate()
     );
 
+    this.car.recordPrevPosition();
     this.car.group.position.copy(this.vehicle.position);
     this.car.group.rotation.y = telemetry.roadYaw;
     this.car.updateVisuals(
@@ -392,6 +420,7 @@ export class Game {
       telemetry.nitroActive,
       this.elapsed
     );
+    this.car.syncColliders();
 
     this.world.update(telemetry.s);
     this.world.setMistTime(this.elapsed);
@@ -462,14 +491,23 @@ export class Game {
       }
     }
 
-    this.obstacles.update(telemetry.s, this.state.wave, this.world.roadPath);
+    this.obstacles.update(
+      telemetry.s,
+      this.state.wave,
+      this.world.roadPath,
+      this.elapsed
+    );
+    const carCollider = this.car.getCompoundCollider();
     this.pickups.update(
       dt,
       this.elapsed,
       telemetry.s,
+      carCollider,
+      this.car.getPrevPosition(),
       this.vehicle.position,
       this.state,
-      this.world.roadPath
+      this.world.roadPath,
+      this._onDebugContact
     );
 
     const prevEnemies = this.enemies.enemies.filter((e) => !e.destroyed).length;
@@ -491,13 +529,19 @@ export class Game {
       this.state.addScore(killed * 220);
     }
 
+    const combatPlayerCollider = this.state.shieldActive
+      ? this.car.getShieldCollider()
+      : carCollider;
     this.threats.update(
       dt,
       this.state,
       telemetry.s,
       this.vehicle.position,
+      this.car.getPrevPosition(),
+      combatPlayerCollider,
       this.world.roadPath,
-      (dmg) => this.applyDamageToPlayer(dmg)
+      (dmg) => this.applyDamageToPlayer(dmg),
+      this._onDebugContact
     );
 
     const targets: Targetable[] = [
@@ -511,24 +555,30 @@ export class Game {
       telemetry.forwardSpeed,
       input.fireHeld,
       targets,
-      (dmg) => this.applyDamageToPlayer(dmg)
+      (dmg) => this.applyDamageToPlayer(dmg),
+      this._onDebugContact
     );
 
-    const carCollider = this.car.getCollider();
-    for (const obs of this.obstacles.obstacles) {
-      if (obs.destroyed) continue;
-      const obsCol = this.obstacles.getCollider(obs);
-      const hit = testOrientedBoxVsAABB(carCollider, obsCol);
-      if (hit.hit) {
+    // Stage A broad-phase query via XZ SpatialHashGrid -> Stage B exact compound narrow-phase
+    this.obstacles.queryNearby(
+      carCollider.broadCenter,
+      carCollider.broadRadius,
+      this._nearbyObstacles
+    );
+    for (let i = 0; i < this._nearbyObstacles.length; i++) {
+      const obs = this._nearbyObstacles[i];
+      if (obs.destroyed || !obs.collider.enabled) continue;
+      if (
+        testCompoundVsCompound(carCollider, obs.collider, this._collisionHit)
+      ) {
         obs.destroyed = true;
-        this.vfx.spawnSparks(
-          obs.pos.clone().add(new THREE.Vector3(0, 0.7, 0)),
-          14
-        );
+        obs.collider.enabled = false;
+        this._onDebugContact(this._collisionHit.point);
+        this.vfx.spawnSparks(this._collisionHit.point, 14);
         this.audio.playCollision();
         this.vehicle.applyImpactImpulse(
-          hit.normal.x,
-          hit.normal.z,
+          this._collisionHit.normal.x,
+          this._collisionHit.normal.z,
           telemetry.roadSample,
           0.62
         );
@@ -536,7 +586,35 @@ export class Game {
       }
     }
 
+    this.renderCollisionDebug(dt);
     this.vfx.update(dt);
+  }
+
+  private renderCollisionDebug(dt: number): void {
+    if (!this.collisionDebug.enabled) return;
+    this.collisionDebug.beginFrame(dt);
+    this.collisionDebug.drawCompound(this.car.getCompoundCollider(), 'player');
+    if (this.state.shieldActive) {
+      this.collisionDebug.drawCompound(this.car.getShieldCollider(), 'player');
+    }
+    for (const obs of this.obstacles.obstacles) {
+      if (!obs.destroyed) this.collisionDebug.drawCompound(obs.collider, 'obstacle');
+    }
+    for (const pk of this.pickups.pickups) {
+      if (!pk.collected) this.collisionDebug.drawCompound(pk.collider, 'pickup');
+    }
+    for (const en of this.enemies.enemies) {
+      if (!en.destroyed) this.collisionDebug.drawCompound(en.collider, 'enemy');
+    }
+    for (const th of this.threats.threats) {
+      if (!th.destroyed) this.collisionDebug.drawCompound(th.collider, 'threat');
+    }
+    for (const pr of this.combat.projectiles) {
+      if (!pr.destroyed) {
+        this.collisionDebug.drawTrajectory(pr.prevPos, pr.pos, pr.radius);
+      }
+    }
+    this.collisionDebug.endFrame();
   }
 
   private pushHud(): void {
@@ -596,6 +674,7 @@ export class Game {
     this.assets.dispose();
     this.world.dispose();
     this.threats.dispose();
+    this.collisionDebug.dispose();
     this.sceneMgr.dispose();
   }
 }

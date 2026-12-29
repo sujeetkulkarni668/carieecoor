@@ -3,15 +3,34 @@ import { AssetManager } from './AssetManager';
 import { AudioManager } from './AudioManager';
 import { GameState } from './GameState';
 import { buildPickupModel, PickupKind } from './models/PropModelBuilder';
-import { SphereCollider, testSphereVsSphere } from './PhysicsCollision';
+import {
+  CollisionLayer,
+  CompoundCollider,
+  createEmptyHit,
+  LocalShapeDef,
+  testCompoundVsCompound,
+} from './PhysicsCollision';
 import { RoadPath } from './RoadPath';
 import { VFXManager } from './VFXManager';
 
-interface ActivePickup {
+/**
+ * Tightly fitted trigger volumes matching PropModelBuilder.ts pickup visuals:
+ * - ammo crate: 1.18 x 0.80 x 0.92 rotating OBB
+ * - shield core+ring: 0.80 radius sphere
+ */
+const PICKUP_SHAPES: Record<'ammo' | 'shield', readonly LocalShapeDef[]> = {
+  ammo: [
+    { kind: 'obb', offset: [0, 0.02, 0], halfExtents: [0.59, 0.4, 0.46] },
+  ],
+  shield: [{ kind: 'sphere', offset: [0, 0, 0], radius: 0.8 }],
+};
+
+export interface ActivePickup {
   kind: 'ammo' | 'shield';
   mesh: THREE.Group;
   s: number;
   pos: THREE.Vector3;
+  collider: CompoundCollider;
   collected: boolean;
 }
 
@@ -20,9 +39,12 @@ interface ActivePickup {
  * Note: Nitro pickups are intentionally excluded — ONLY genuine drifting generates nitro.
  */
 export class PickupManager {
-  private readonly pickups: ActivePickup[] = [];
+  public readonly pickups: ActivePickup[] = [];
   private readonly templates = new Map<PickupKind, THREE.Group>();
   private nextSpawnS = 60;
+  private readonly _hit = createEmptyHit();
+  private readonly _dispCar = new THREE.Vector3();
+  private readonly _testPos = new THREE.Vector3();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -30,12 +52,12 @@ export class PickupManager {
     private readonly audio: AudioManager
   ) {}
 
-  public async init(assets: AssetManager): Promise<void> {
+  public async init(_assets: AssetManager): Promise<void> {
+    // Use bespoke 3D pickup models (glowing green medical plus + triple purple bullets)
+    // directly so dynamic Fresnel rims, holographic ground rings, and animations stay intact.
     const kinds: PickupKind[] = ['ammo', 'shield'];
     for (const k of kinds) {
-      let model = await assets.loadGLB(`/assets/models/pickup_${k}.glb`);
-      if (!model) model = buildPickupModel(k);
-      this.templates.set(k, model);
+      this.templates.set(k, buildPickupModel(k));
     }
   }
 
@@ -51,38 +73,80 @@ export class PickupManager {
     dt: number,
     timeSec: number,
     playerS: number,
+    carCollider: CompoundCollider,
+    prevCarPos: THREE.Vector3,
     carPos: THREE.Vector3,
     state: GameState,
-    roadPath: RoadPath
+    roadPath: RoadPath,
+    onDebugContact?: (point: THREE.Vector3) => void
   ): void {
     while (this.nextSpawnS < playerS + 230) {
       this.spawnPickup(this.nextSpawnS, roadPath);
       this.nextSpawnS += 46 + Math.random() * 22;
     }
 
-    const carSphere: SphereCollider = {
-      center: new THREE.Vector3(carPos.x, 0.8, carPos.z),
-      radius: 2.2,
-    };
+    this._dispCar.subVectors(carPos, prevCarPos);
+    const dispLen = this._dispCar.length();
+    const sweepSteps =
+      dispLen > 0.45 ? Math.min(10, Math.ceil(dispLen / 0.45)) : 1;
 
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const p = this.pickups[i];
-      p.mesh.rotation.y += dt * 2.4;
-      p.mesh.position.y = 0.85 + Math.sin(timeSec * 3.5 + p.s) * 0.2;
+      const bobY = 0.85 + Math.sin(timeSec * 3.2 + p.s) * 0.16;
+      p.mesh.position.y = bobY;
+      p.pos.copy(p.mesh.position);
 
-      const pickupSphere: SphereCollider = {
-        center: p.pos,
-        radius: 1.35,
-      };
+      // Rotate only the floating 3D icon so the holographic ground ring stays glued to the asphalt
+      const body = p.mesh.getObjectByName('pickup_body');
+      const ground = p.mesh.getObjectByName('ground_emitter');
+      const orbit = p.mesh.getObjectByName('orbit_ring');
+      if (body) {
+        body.rotation.y += dt * 1.9;
+      } else {
+        p.mesh.rotation.y += dt * 2.4;
+      }
+      if (orbit) {
+        orbit.rotation.z += dt * 1.4;
+      }
+      if (ground) {
+        ground.position.y = 0.04 - bobY;
+      }
 
-      if (!p.collected && testSphereVsSphere(carSphere, pickupSphere)) {
-        p.collected = true;
-        this.applyPickup(p.kind, state);
-        this.vfx.spawnBulletImpact(p.pos, false);
-        this.audio.playPickup();
+      p.collider.syncFromPosYaw(p.pos, body ? body.rotation.y : p.mesh.rotation.y);
+
+      if (!p.collected && p.collider.enabled) {
+        let hit = false;
+        if (sweepSteps === 1) {
+          hit = testCompoundVsCompound(carCollider, p.collider, this._hit);
+        } else {
+          // Shift pickup opposite to car motion across sub-steps so high speed never skips a crate
+          for (let step = 0; step <= sweepSteps; step++) {
+            const alpha = step / sweepSteps;
+            this._testPos
+              .copy(p.pos)
+              .addScaledVector(this._dispCar, 1 - alpha);
+            p.collider.syncFromPosYaw(this._testPos, p.mesh.rotation.y);
+            if (testCompoundVsCompound(carCollider, p.collider, this._hit)) {
+              hit = true;
+              break;
+            }
+          }
+          p.collider.syncFromPosYaw(p.pos, p.mesh.rotation.y);
+        }
+
+        if (hit) {
+          // Disable trigger immediately to guarantee strict single-claim semantics
+          p.collected = true;
+          p.collider.enabled = false;
+          onDebugContact?.(this._hit.point);
+          this.applyPickup(p.kind, state);
+          this.vfx.spawnBulletImpact(p.pos, false);
+          this.audio.playPickup();
+        }
       }
 
       if (p.collected || p.s < playerS - 20) {
+        p.collider.enabled = false;
         this.scene.remove(p.mesh);
         this.pickups.splice(i, 1);
       }
@@ -118,11 +182,19 @@ export class PickupManager {
     mesh.position.copy(pos);
     this.scene.add(mesh);
 
+    const collider = new CompoundCollider(
+      PICKUP_SHAPES[kind],
+      CollisionLayer.PICKUP,
+      CollisionLayer.PLAYER
+    );
+    collider.syncFromPosYaw(pos, 0);
+
     this.pickups.push({
       kind,
       mesh,
       s,
       pos,
+      collider,
       collected: false,
     });
   }

@@ -2,14 +2,28 @@ import * as THREE from 'three';
 import { AudioManager } from './AudioManager';
 import { Targetable } from './CombatSystem';
 import { EnemyHudMarker, GameState } from './GameState';
-import { SphereCollider, testSphereVsSphere } from './PhysicsCollision';
+import {
+  CollisionLayer,
+  CompoundCollider,
+  createEmptyHit,
+  LocalShapeDef,
+  SphereCollider,
+  testSweptSphereVsCompound,
+} from './PhysicsCollision';
 import { RoadPath } from './RoadPath';
 import { VFXManager } from './VFXManager';
 
-interface AirborneThreat extends Targetable {
+const THREAT_RADIUS = 0.8;
+const THREAT_COLLIDER_SHAPES: readonly LocalShapeDef[] = [
+  { kind: 'sphere', offset: [0, 0, 0], radius: THREAT_RADIUS },
+];
+
+export interface AirborneThreat extends Targetable {
   id: number;
   mesh: THREE.Group;
   pos: THREE.Vector3;
+  prevPos: THREE.Vector3;
+  collider: CompoundCollider;
   vel: THREE.Vector3;
   speed: number;
   hp: number;
@@ -23,9 +37,13 @@ interface AirborneThreat extends Targetable {
  * Can be shot down with front guns, evaded by steering, or blocked by active shield.
  */
 export class AirborneThreatManager {
-  private readonly threats: AirborneThreat[] = [];
+  public readonly threats: AirborneThreat[] = [];
   private nextId = 1000;
   private spawnTimer = 4.5;
+  private readonly _hit = createEmptyHit();
+  private readonly _deltaCar = new THREE.Vector3();
+  private readonly _relP0 = new THREE.Vector3();
+  private readonly _contactPt = new THREE.Vector3();
 
   private readonly coreGeo = new THREE.OctahedronGeometry(0.62, 1);
   private readonly ringGeo = new THREE.TorusGeometry(0.85, 0.08, 8, 18);
@@ -85,8 +103,11 @@ export class AirborneThreatManager {
     state: GameState,
     playerS: number,
     carPos: THREE.Vector3,
+    prevCarPos: THREE.Vector3,
+    carCollider: CompoundCollider,
     roadPath: RoadPath,
-    onImpactPlayer: (damage: number) => void
+    onImpactPlayer: (damage: number) => void,
+    onDebugContact?: (point: THREE.Vector3) => void
   ): void {
     const maxThreats = Math.min(3, 1 + Math.floor(state.wave / 2));
     this.spawnTimer -= dt;
@@ -95,11 +116,7 @@ export class AirborneThreatManager {
       this.spawnTimer = Math.max(2.8, 6.2 - state.wave * 0.45) + Math.random() * 2.0;
     }
 
-    const playerSphere: SphereCollider = {
-      center: new THREE.Vector3(carPos.x, 0.75, carPos.z),
-      radius: state.shieldActive ? 2.8 : 1.7,
-    };
-
+    this._deltaCar.subVectors(carPos, prevCarPos);
     const desiredDir = new THREE.Vector3();
 
     for (let i = this.threats.length - 1; i >= 0; i--) {
@@ -122,19 +139,36 @@ export class AirborneThreatManager {
         t.vel.copy(currentDir).multiplyScalar(t.speed);
       }
 
+      t.prevPos.copy(t.pos);
       t.pos.addScaledVector(t.vel, dt);
       t.mesh.position.copy(t.pos);
       t.mesh.rotation.z += dt * 4.5;
       t.mesh.rotation.y += dt * 2.2;
+      t.collider.syncFromPosYaw(t.pos, 0);
 
-      const threatSphere: SphereCollider = { center: t.pos, radius: 1.1 };
-      if (testSphereVsSphere(playerSphere, threatSphere)) {
+      // Exact continuous relative-motion swept sphere vs compound player collider (or shield dome)
+      this._relP0.copy(t.prevPos).add(this._deltaCar);
+      if (
+        testSweptSphereVsCompound(
+          this._relP0,
+          t.pos,
+          THREAT_RADIUS,
+          carCollider,
+          this._hit
+        )
+      ) {
+        this._contactPt
+          .copy(this._hit.point)
+          .addScaledVector(this._deltaCar, -(1 - this._hit.t));
         t.destroyed = true;
-        this.vfx.spawnExplosion(t.pos, false);
+        t.collider.enabled = false;
+        this.vfx.spawnExplosion(this._contactPt, false);
         this.audio.playExplosion(false);
+        onDebugContact?.(this._contactPt);
         onImpactPlayer(16);
       } else if (dist > 180 || t.pos.y < -1) {
         t.destroyed = true;
+        t.collider.enabled = false;
       }
 
       if (t.destroyed) {
@@ -161,25 +195,37 @@ export class AirborneThreatManager {
     const speed = 22 + Math.min(18, wave * 2.2) + Math.random() * 8;
     const vel = samp.tangent.clone().multiplyScalar(-speed);
 
+    const collider = new CompoundCollider(
+      THREAT_COLLIDER_SHAPES,
+      CollisionLayer.THREAT,
+      CollisionLayer.PLAYER | CollisionLayer.PLAYER_BULLET
+    );
+    collider.syncFromPosYaw(pos, 0);
+
     const threat: AirborneThreat = {
       id: this.nextId++,
       mesh: group,
       pos,
+      prevPos: pos.clone(),
+      collider,
       vel,
       speed,
       hp: 26 + wave * 4,
       maxHp: 26 + wave * 4,
       destroyed: false,
       getHitSphere: (): SphereCollider => ({
-        center: threat.pos,
-        radius: 1.45,
+        center: threat.collider.broadCenter,
+        radius: threat.collider.broadRadius,
       }),
+      getCollider: () => threat.collider,
+      getPrevPosition: () => threat.prevPos,
       getPosition: () => threat.pos,
       takeDamage: (amount: number): boolean => {
         if (threat.destroyed) return false;
         threat.hp -= amount;
         if (threat.hp <= 0) {
           threat.destroyed = true;
+          threat.collider.enabled = false;
           this.vfx.spawnExplosion(threat.pos, false);
           this.audio.playExplosion(false);
           return true;
