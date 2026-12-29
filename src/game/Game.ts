@@ -628,7 +628,7 @@ export class Game {
         ? Math.round(this.vehicle.forwardSpeed * 3.6)
         : 0;
     const markers =
-      this.state.phase === 'playing' && this.inputMgr.controlMode === 'desktop'
+      this.state.phase === 'playing'
         ? [
             ...this.enemies.getHudMarkers(
               this.sceneMgr.camera,

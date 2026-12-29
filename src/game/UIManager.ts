@@ -56,18 +56,12 @@ export class UIManager {
   private tabMobileBtn!: HTMLButtonElement;
 
   private speedVal!: HTMLElement;
-  private scoreVal!: HTMLElement;
-  private distVal!: HTMLElement;
-  private waveTitle!: HTMLElement;
-  private waveKills!: HTMLElement;
   private healthBar!: HTMLElement;
   private healthText!: HTMLElement;
   private nitroBar!: HTMLElement;
   private nitroText!: HTMLElement;
-  private shieldBar!: HTMLElement;
-  private shieldText!: HTMLElement;
+  private ammoBar!: HTMLElement;
   private ammoVal!: HTMLElement;
-  private ammoSub!: HTMLElement;
   private bannerEl!: HTMLElement;
   private markersEl!: HTMLElement;
   private nitroVignette!: HTMLElement;
@@ -165,52 +159,30 @@ export class UIManager {
         </div>
       </div>
 
-      <!-- Desktop Full HUD -->
+      <!-- Desktop / Laptop Minimal HUD (Health red, Boost blue, Ammo purple + bare KM/H) -->
       <div id="hud" class="hidden">
-        <div class="hud-top">
-          <div class="hud-card hud-score-block">
-            <div class="stat-item">
-              <span class="stat-label">Score</span>
-              <span class="stat-value accent" id="hud-score">0</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Distance</span>
-              <span class="stat-value" id="hud-dist">0 m</span>
-            </div>
-          </div>
-
-          <div class="hud-card wave-badge">
-            <span class="wave-title" id="hud-wave">WAVE 1</span>
-            <span class="wave-sub" id="hud-kills">0 DESTROYED</span>
-          </div>
-        </div>
-
         <div class="hud-bottom">
-          <div class="hud-card hud-vitals">
-            <div class="bar-row">
-              <div class="bar-header"><span>Armor</span><span id="hud-hp-txt">100%</span></div>
-              <div class="bar-track"><div class="bar-fill health" id="hud-hp-bar"></div></div>
+          <div class="desktop-vitals">
+            <div class="dv-row">
+              <span class="dv-label hp">HEALTH</span>
+              <div class="dv-track"><div class="dv-fill hp" id="hud-hp-bar"></div></div>
+              <span class="dv-val hp" id="hud-hp-txt">100</span>
             </div>
-            <div class="bar-row">
-              <div class="bar-header"><span>Nitro</span><span id="hud-nitro-txt">65%</span></div>
-              <div class="bar-track"><div class="bar-fill nitro" id="hud-nitro-bar"></div></div>
+            <div class="dv-row">
+              <span class="dv-label boost">BOOST</span>
+              <div class="dv-track"><div class="dv-fill boost" id="hud-nitro-bar"></div></div>
+              <span class="dv-val boost" id="hud-nitro-txt">45</span>
             </div>
-            <div class="bar-row">
-              <div class="bar-header"><span>Shield [Space×2 / E]</span><span id="hud-shield-txt">READY</span></div>
-              <div class="bar-track"><div class="bar-fill shield" id="hud-shield-bar"></div></div>
+            <div class="dv-row">
+              <span class="dv-label ammo">AMMO</span>
+              <div class="dv-track"><div class="dv-fill ammo" id="hud-ammo-bar"></div></div>
+              <span class="dv-val ammo" id="hud-ammo">80</span>
             </div>
           </div>
 
-          <div class="hud-right-cluster">
-            <div class="hud-card ammo-card">
-              <div class="stat-label">Autocannons</div>
-              <div class="ammo-count" id="hud-ammo">80 <span>/ 80</span></div>
-              <div class="stat-label" id="hud-ammo-sub">READY</div>
-            </div>
-            <div class="hud-card speed-card">
-              <div class="speed-value" id="hud-speed">0</div>
-              <div class="speed-unit">KM/H</div>
-            </div>
+          <div class="desktop-speed-bare">
+            <div class="speed-value" id="hud-speed">0</div>
+            <div class="speed-unit">KM/H</div>
           </div>
         </div>
       </div>
@@ -385,18 +357,12 @@ export class UIManager {
     this.tabMobileBtn = this.root.querySelector('#tab-mobile')!;
 
     this.speedVal = this.root.querySelector('#hud-speed')!;
-    this.scoreVal = this.root.querySelector('#hud-score')!;
-    this.distVal = this.root.querySelector('#hud-dist')!;
-    this.waveTitle = this.root.querySelector('#hud-wave')!;
-    this.waveKills = this.root.querySelector('#hud-kills')!;
     this.healthBar = this.root.querySelector('#hud-hp-bar')!;
     this.healthText = this.root.querySelector('#hud-hp-txt')!;
     this.nitroBar = this.root.querySelector('#hud-nitro-bar')!;
     this.nitroText = this.root.querySelector('#hud-nitro-txt')!;
-    this.shieldBar = this.root.querySelector('#hud-shield-bar')!;
-    this.shieldText = this.root.querySelector('#hud-shield-txt')!;
+    this.ammoBar = this.root.querySelector('#hud-ammo-bar')!;
     this.ammoVal = this.root.querySelector('#hud-ammo')!;
-    this.ammoSub = this.root.querySelector('#hud-ammo-sub')!;
     this.bannerEl = this.root.querySelector('#wave-banner')!;
     this.markersEl = this.root.querySelector('#enemy-indicators')!;
     this.nitroVignette = this.root.querySelector('#nitro-vignette')!;
@@ -722,8 +688,20 @@ export class UIManager {
     this.shieldVignette.classList.toggle('active', snap.shieldActive);
     this.damageFlash.classList.toggle('active', snap.damageFlash > 0.15);
 
+    const renderEnemyHpLines = (): void => {
+      this.markersEl.innerHTML = snap.enemyMarkers
+        .map(
+          (m) => `
+      <div class="enemy-marker" style="left:${m.screenX.toFixed(1)}px;top:${m.screenY.toFixed(1)}px;">
+        <div class="enemy-hp-mini"><div style="width:${Math.round(m.hpRatio * 100)}%"></div></div>
+      </div>
+    `
+        )
+        .join('');
+    };
+
     if (isMobile) {
-      // Mobile HUD: Speed + minimal red HP bar & purple ammo bar
+      // Mobile HUD: Speed + minimal red HP bar, purple ammo bar + enemy HP lines
       this.mobileSpeedVal.textContent = String(snap.speedKmh);
       const hpPct = Math.max(0, Math.min(100, (snap.health / Math.max(1, snap.maxHealth)) * 100));
       this.mobileHpBar.style.width = `${hpPct.toFixed(1)}%`;
@@ -731,50 +709,25 @@ export class UIManager {
       const ammoPct = Math.max(0, Math.min(100, (snap.ammo / Math.max(1, snap.maxAmmo)) * 100));
       this.mobileAmmoBar.style.width = `${ammoPct.toFixed(1)}%`;
       this.mobileAmmoVal.textContent = String(snap.ammo);
-      this.markersEl.innerHTML = '';
       this.bannerEl.classList.remove('visible');
+      renderEnemyHpLines();
       return;
     }
 
-    // Desktop HUD: Full telemetry
+    // Desktop / Laptop Minimal HUD: Health (red), Boost (blue), Ammo (purple) + bare speed
     this.speedVal.textContent = String(snap.speedKmh);
-    this.scoreVal.textContent = snap.score.toLocaleString();
-    this.distVal.textContent = `${Math.round(snap.distanceMeters)} m`;
-    this.waveTitle.textContent = `WAVE ${snap.wave}`;
-    this.waveKills.textContent = `${snap.enemiesDestroyed} DESTROYED`;
 
-    const hpPct = Math.max(0, Math.round((snap.health / snap.maxHealth) * 100));
-    this.healthBar.style.width = `${hpPct}%`;
-    this.healthText.textContent = `${hpPct}%`;
+    const hpPct = Math.max(0, Math.min(100, (snap.health / Math.max(1, snap.maxHealth)) * 100));
+    this.healthBar.style.width = `${hpPct.toFixed(1)}%`;
+    this.healthText.textContent = String(Math.ceil(Math.max(0, snap.health)));
 
-    const nitroPct = Math.max(0, Math.round((snap.nitro / snap.maxNitro) * 100));
-    this.nitroBar.style.width = `${nitroPct}%`;
-    this.nitroText.textContent = snap.nitroActive
-      ? 'ACTIVE'
-      : snap.drifting
-      ? 'DRIFT +NITRO'
-      : `${nitroPct}%`;
+    const nitroPct = Math.max(0, Math.min(100, (snap.nitro / Math.max(1, snap.maxNitro)) * 100));
+    this.nitroBar.style.width = `${nitroPct.toFixed(1)}%`;
+    this.nitroText.textContent = String(Math.round(nitroPct));
 
-    if (snap.shieldActive) {
-      this.shieldBar.style.width = `${Math.round(snap.shieldEnergy)}%`;
-      this.shieldText.textContent = `ACTIVE ${snap.shieldTimer.toFixed(1)}s`;
-    } else if (snap.shieldCooldown > 0) {
-      const pct = Math.max(0, 100 - Math.round((snap.shieldCooldown / 8) * 100));
-      this.shieldBar.style.width = `${pct}%`;
-      this.shieldText.textContent = `CD ${snap.shieldCooldown.toFixed(1)}s`;
-    } else {
-      this.shieldBar.style.width = '100%';
-      this.shieldText.textContent = 'READY';
-    }
-
-    this.ammoVal.innerHTML = `${snap.ammo} <span>/ ${snap.maxAmmo}</span>`;
-    if (snap.ammo === 0) {
-      this.ammoSub.textContent = 'OUT OF AMMO';
-      this.ammoSub.style.color = '#ff3355';
-    } else {
-      this.ammoSub.textContent = 'MANUAL FIRE';
-      this.ammoSub.style.color = '#8ab4d8';
-    }
+    const ammoPct = Math.max(0, Math.min(100, (snap.ammo / Math.max(1, snap.maxAmmo)) * 100));
+    this.ammoBar.style.width = `${ammoPct.toFixed(1)}%`;
+    this.ammoVal.textContent = String(snap.ammo);
 
     if (snap.bannerText) {
       this.bannerEl.textContent = snap.bannerText;
@@ -783,16 +736,7 @@ export class UIManager {
       this.bannerEl.classList.remove('visible');
     }
 
-    this.markersEl.innerHTML = snap.enemyMarkers
-      .map(
-        (m) => `
-      <div class="enemy-marker" style="left:${m.screenX.toFixed(1)}px;top:${m.screenY.toFixed(1)}px;">
-        <div class="enemy-diamond ${m.type === 'helicopter' || m.type === 'threat' ? 'heli' : ''}"></div>
-        <div class="enemy-hp-mini"><div style="width:${Math.round(m.hpRatio * 100)}%"></div></div>
-      </div>
-    `
-      )
-      .join('');
+    renderEnemyHpLines();
   }
 
   public dispose(): void {

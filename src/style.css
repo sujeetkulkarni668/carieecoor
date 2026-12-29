@@ -195,100 +195,98 @@ body {
   align-items: flex-end;
 }
 
-.hud-vitals {
+.desktop-vitals {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+
+.dv-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
-  width: 310px;
 }
 
-.bar-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.bar-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
+.dv-label {
+  width: 60px;
+  font-family: var(--font-display);
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #b7d3ee;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
-.bar-track {
-  height: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
+.dv-track {
+  width: 152px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(6, 10, 18, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-.bar-fill {
+.dv-fill {
   height: 100%;
-  width: 100%;
-  transition: width 0.08s linear;
-  border-radius: 4px;
+  border-radius: 999px;
+  transition: width 80ms linear;
 }
 
-.bar-fill.health {
-  background: linear-gradient(90deg, #ff2e55, #00e676);
+.dv-fill.hp {
+  background: linear-gradient(90deg, #d9142b, #ff4d63);
 }
 
-.bar-fill.nitro {
-  background: linear-gradient(90deg, #00b8ff, #ff7b00);
+.dv-fill.boost {
+  background: linear-gradient(90deg, #0077ff, #38d9ff);
 }
 
-.bar-fill.shield {
-  background: linear-gradient(90deg, #1b7eff, #5efcff);
+.dv-fill.ammo {
+  background: linear-gradient(90deg, #7c2ae8, #c77dff);
 }
 
-/* Right bottom cluster: Speed + Ammo */
-.hud-right-cluster {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.ammo-card {
-  min-width: 165px;
-  text-align: right;
-}
-
-.ammo-count {
+.dv-val {
+  min-width: 28px;
   font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 900;
-  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
 }
 
-.ammo-count span {
-  font-size: 15px;
-  color: #84a9cc;
+.dv-label.hp,
+.dv-val.hp {
+  color: #ff6b7d;
 }
 
-.speed-card {
-  min-width: 170px;
+.dv-label.boost,
+.dv-val.boost {
+  color: #5cd6ff;
+}
+
+.dv-label.ammo,
+.dv-val.ammo {
+  color: #d6a6ff;
+}
+
+.desktop-speed-bare {
   text-align: right;
-  border-color: rgba(0, 229, 255, 0.45);
+  pointer-events: none;
 }
 
 .speed-value {
   font-family: var(--font-display);
-  font-size: 44px;
+  font-size: 46px;
   font-weight: 900;
-  line-height: 1;
+  line-height: 0.95;
   color: #ffffff;
-  text-shadow: 0 0 18px rgba(0, 229, 255, 0.45);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75);
 }
 
 .speed-unit {
   font-size: 12px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   color: var(--accent-cyan);
   font-weight: 700;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
 }
 
 /* Enemy markers */
@@ -304,37 +302,21 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-}
-
-.enemy-diamond {
-  width: 12px;
-  height: 12px;
-  border: 2px solid #ff3355;
-  transform: rotate(45deg);
-  background: rgba(255, 51, 85, 0.25);
-}
-
-.enemy-diamond.heli {
-  width: 16px;
-  height: 16px;
-  border-color: #ffb800;
-  background: rgba(255, 184, 0, 0.25);
 }
 
 .enemy-hp-mini {
-  width: 38px;
+  width: 40px;
   height: 4px;
   background: rgba(10, 14, 22, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
   overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
 }
 
 .enemy-hp-mini > div {
   height: 100%;
-  background: linear-gradient(90deg, #ff2a4d, #ff6378);
+  background: linear-gradient(90deg, #e01b3d, #ff5c74);
   transition: width 80ms linear;
 }
 
