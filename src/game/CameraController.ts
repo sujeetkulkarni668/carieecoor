@@ -11,9 +11,9 @@ export class CameraController {
   }
 
   public reset(carPos: THREE.Vector3): void {
-    // 1.25x closer chase zoom while keeping the entire car + wheels framed even at 0 km/h
-    this.currentPos.set(carPos.x, 1.56, carPos.z + 4.55);
-    this.currentLook.set(carPos.x, 0.68, carPos.z - 16.0);
+    // 1.15x closer chase zoom relative to baseline 2d97cae (4.85m / 1.68m)
+    this.currentPos.set(carPos.x, 1.62, carPos.z + 4.60);
+    this.currentLook.set(carPos.x, 0.74, carPos.z - 17.5);
     this.shakeIntensity = 0;
   }
 
@@ -28,13 +28,12 @@ export class CameraController {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
     camera.updateProjectionMatrix();
 
-    // True 1.25x closer third-person chase zoom across ALL speeds:
-    // Old effective distance at cruise (139 km/h = 38.6 m/s) was 4.70 + 38.6/10 = 8.56m.
-    // New followDist 4.50m + stiffer lerp (18) yields ~6.64m at 139 km/h (~1.29x closer!)
-    // while keeping the entire hypercar + wheels framed cleanly at 0 km/h, drifting & mobile.
-    const followDist = telemetry.nitroActive ? 4.95 : 4.50;
-    const followHeight = telemetry.nitroActive ? 1.52 : 1.58;
-    const lateralLag = THREE.MathUtils.clamp(-telemetry.lateralSpeed * 0.024, -0.42, 0.42);
+    // 1.15x closer third-person chase zoom relative to baseline 2d97cae:
+    // Baseline cruise (139 km/h = 38.61 m/s) effective distance was 4.70 + 38.61/10 = 8.56m.
+    // With followDist 4.50m and lerp stiffness 13.0, effective distance is ~7.47m (8.56 / 7.47 = 1.15x).
+    const followDist = telemetry.nitroActive ? 5.05 : 4.50;
+    const followHeight = telemetry.nitroActive ? 1.56 : 1.62;
+    const lateralLag = THREE.MathUtils.clamp(-telemetry.lateralSpeed * 0.032, -0.50, 0.50);
 
     const { tangent, right } = telemetry.roadSample;
 
@@ -44,13 +43,13 @@ export class CameraController {
       carPos.z - tangent.z * followDist + right.z * lateralLag
     );
     const desiredLook = new THREE.Vector3(
-      carPos.x + tangent.x * 16.0 + right.x * (telemetry.lateralSpeed * 0.016),
-      0.68,
-      carPos.z + tangent.z * 16.0 + right.z * (telemetry.lateralSpeed * 0.016)
+      carPos.x + tangent.x * 17.5 + right.x * (telemetry.lateralSpeed * 0.020),
+      0.74,
+      carPos.z + tangent.z * 17.5 + right.z * (telemetry.lateralSpeed * 0.020)
     );
 
-    this.currentPos.lerp(desiredPos, 1 - Math.exp(-18.0 * dt));
-    this.currentLook.lerp(desiredLook, 1 - Math.exp(-18.0 * dt));
+    this.currentPos.lerp(desiredPos, 1 - Math.exp(-13.0 * dt));
+    this.currentLook.lerp(desiredLook, 1 - Math.exp(-15.5 * dt));
 
     camera.position.copy(this.currentPos);
 

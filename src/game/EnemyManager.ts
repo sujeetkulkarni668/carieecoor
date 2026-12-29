@@ -248,8 +248,8 @@ export class EnemyManager {
       if (e.fireTimer <= 0) {
         const aimPos = carPos.clone().add(new THREE.Vector3(0, 0.65, 0));
         const projSpeed = carSpeed + (e.type === 'helicopter' ? 54 : 42);
-        // Boss bullet damage reduced by exactly 30% (14 * 0.70 = 9.8); normal drones unchanged
-        const dmg = e.type === 'helicopter' ? 14 * 0.7 : e.type === 'attack' ? 10 : 7;
+        // Boss bullet damage: 14 * 0.70 (30% cut) * 0.80 (additional 20% cut) = 7.84; normal drones unchanged
+        const dmg = e.type === 'helicopter' ? 14 * 0.7 * 0.8 : e.type === 'attack' ? 10 : 7;
 
         if (e.type === 'helicopter') {
           // Dual rocket-pod twin shot
