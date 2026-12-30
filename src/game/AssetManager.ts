@@ -191,7 +191,7 @@ export class AssetManager {
 
   public async loadManifest(): Promise<void> {
     try {
-      const res = await fetch('/assets/asset-manifest.json');
+      const res = await fetch('./assets/asset-manifest.json');
       if (res.ok) {
         const data = await res.json();
         this.manifest = data.assets ?? [];

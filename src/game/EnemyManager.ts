@@ -109,10 +109,10 @@ export class EnemyManager {
 
   public async init(assets: AssetManager): Promise<void> {
     const map: [EnemyType, string][] = [
-      ['combat', '/assets/models/combat_drone.glb'],
-      ['surveillance', '/assets/models/surveillance_drone.glb'],
-      ['attack', '/assets/models/attack_drone.glb'],
-      ['helicopter', '/assets/models/helicopter.glb'],
+      ['combat', './assets/models/combat_drone.glb'],
+      ['surveillance', './assets/models/surveillance_drone.glb'],
+      ['attack', './assets/models/attack_drone.glb'],
+      ['helicopter', './assets/models/helicopter.glb'],
     ];
     for (const [type, path] of map) {
       let model = await assets.loadGLB(path);

@@ -12,6 +12,7 @@ export class AudioManager {
   private musicGain: GainNode | null = null;
   private bgMusic: HTMLAudioElement | null = null;
   private bgMusicConnected = false;
+  private adMuted = false;
 
   private engineOsc1: OscillatorNode | null = null;
   private engineOsc2: OscillatorNode | null = null;
@@ -199,17 +200,28 @@ export class AudioManager {
     nitroSrc.start();
   }
 
+  public setAdMuted(muted: boolean): void {
+    this.adMuted = muted;
+    if (muted) {
+      this.bgMusic?.pause();
+    } else if (this.bgMusic && !this.settings.muted) {
+      void this.bgMusic.play().catch(() => {});
+    }
+    this.applyVolumes();
+  }
+
   public applyVolumes(): void {
     const musicVol = this.settings.musicVolume ?? 0.06;
+    const isMuted = this.settings.muted || this.adMuted;
     if (this.bgMusic && !this.bgMusicConnected) {
-      this.bgMusic.volume = this.settings.muted
+      this.bgMusic.volume = isMuted
         ? 0
         : Math.max(0, Math.min(1, this.settings.masterVolume * musicVol));
     } else if (this.bgMusic) {
       this.bgMusic.volume = 1.0;
     }
     if (!this.ctx || !this.masterGain || !this.sfxGain || !this.engineGain) return;
-    const master = this.settings.muted ? 0 : this.settings.masterVolume;
+    const master = isMuted ? 0 : this.settings.masterVolume;
     this.masterGain.gain.setTargetAtTime(master, this.ctx.currentTime, 0.03);
     this.sfxGain.gain.setTargetAtTime(this.settings.sfxVolume, this.ctx.currentTime, 0.03);
     this.engineGain.gain.setTargetAtTime(this.settings.engineVolume, this.ctx.currentTime, 0.03);

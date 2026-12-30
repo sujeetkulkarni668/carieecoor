@@ -10,7 +10,8 @@ void game.init();
 if (
   import.meta.env.PROD &&
   'serviceWorker' in navigator &&
-  window.isSecureContext
+  window.isSecureContext &&
+  window.self === window.top
 ) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('./sw.js').catch(() => {

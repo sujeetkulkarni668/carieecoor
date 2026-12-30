@@ -64,7 +64,7 @@ function loadTex(
 
 async function loadHypercarTextures(): Promise<CarTextureSet> {
   const loader = new THREE.TextureLoader();
-  const base = '/assets/textures/hypercar';
+  const base = './assets/textures/hypercar';
   const [
     carbonMap,
     carbonNormal,
@@ -219,7 +219,7 @@ export class PlayerCar {
 
   public async init(assets: AssetManager): Promise<void> {
     const carTex = await loadHypercarTextures();
-    let model = await assets.loadGLB('/assets/models/hypercar.glb');
+    let model = await assets.loadGLB('./assets/models/hypercar.glb');
     if (!model) {
       model = buildHypercarModel({
         ...carTex,

@@ -14,6 +14,7 @@ export interface UIActions {
   onResume: () => void;
   onPause: () => void;
   onRestart: () => void;
+  onRewardedRevive: () => void;
   onMainMenu: () => void;
   onControlsChange: (controls: ControlBindings) => void;
   onAudioChange: (settings: AudioSettings) => void;
@@ -76,6 +77,7 @@ export class UIManager {
   private rotateOverlayEl!: HTMLElement;
   private enterFullscreenBtn!: HTMLButtonElement;
   private pauseFullscreenBtn!: HTMLButtonElement;
+  private reviveBtn!: HTMLButtonElement;
   private lastFsSnap: MobileFullscreenSnapshot | null = null;
   private lastPhase: HudSnapshot['phase'] = 'menu';
 
@@ -332,6 +334,7 @@ export class UIManager {
             </div>
           </div>
           <div class="btn-row">
+            <button class="btn hidden" id="btn-revive" type="button">Watch Ad — Revive</button>
             <button class="btn btn-primary" id="btn-retry">Play Again</button>
             <button class="btn" id="btn-go-menu">Main Menu</button>
           </div>
@@ -377,6 +380,7 @@ export class UIManager {
     this.rotateOverlayEl = this.root.querySelector('#rotate-overlay')!;
     this.enterFullscreenBtn = this.root.querySelector('#btn-enter-fullscreen')!;
     this.pauseFullscreenBtn = this.root.querySelector('#btn-pause-fullscreen')!;
+    this.reviveBtn = this.root.querySelector('#btn-revive')!;
 
     this.renderControlsList();
     this.bindEvents();
@@ -490,6 +494,11 @@ export class UIManager {
     this.root.querySelector('#btn-pause-menu')!.addEventListener('click', () => {
       this.actions.onUiClick();
       this.actions.onMainMenu();
+    });
+    this.reviveBtn.addEventListener('click', () => {
+      this.actions.onRequestFullscreen();
+      this.actions.onUiClick();
+      this.actions.onRewardedRevive();
     });
     this.root.querySelector('#btn-retry')!.addEventListener('click', () => {
       this.actions.onRequestFullscreen();
@@ -616,6 +625,10 @@ export class UIManager {
       this.mobGyroStatusEl.textContent = text;
       this.mobGyroStatusEl.style.color = color;
     }
+  }
+
+  public setReviveAvailable(available: boolean): void {
+    this.reviveBtn.classList.toggle('hidden', !available);
   }
 
   public updateFullscreenState(snap: MobileFullscreenSnapshot): void {

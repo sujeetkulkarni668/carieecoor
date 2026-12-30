@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AirborneThreatManager } from './AirborneThreatManager';
+import { AdManager } from './ads/AdManager';
 import { AssetManager } from './AssetManager';
 import { AudioManager } from './AudioManager';
 import { CameraController } from './CameraController';
@@ -47,12 +48,15 @@ export class Game {
   private readonly obstacles: ObstacleManager;
   private readonly pickups: PickupManager;
   private readonly collisionDebug: CollisionDebugRenderer;
+  private readonly ads: AdManager;
   private readonly ui: UIManager;
 
   private rafId = 0;
   private lastTime = 0;
   private elapsed = 0;
   private skidCooldown = 0;
+  private adPaused = false;
+  private revivedThisRun = false;
   private readonly _tmpV1 = new THREE.Vector3();
   private readonly _tmpV2 = new THREE.Vector3();
   private readonly _forwardDir = new THREE.Vector3();
@@ -77,6 +81,22 @@ export class Game {
     this.obstacles = new ObstacleManager(this.sceneMgr.scene);
     this.pickups = new PickupManager(this.sceneMgr.scene, this.vfx, this.audio);
     this.collisionDebug = new CollisionDebugRenderer(this.sceneMgr.scene);
+    this.ads = new AdManager({
+      onAdStart: () => {
+        this.adPaused = true;
+        this.inputMgr.setPlaying(false);
+        this.audio.setAdMuted(true);
+        this.audio.updateDrivingAudio(false, 0, false, false);
+      },
+      onAdEnd: () => {
+        this.adPaused = false;
+        this.audio.setAdMuted(false);
+        this.lastTime = performance.now();
+        if (this.state.phase === 'playing') {
+          this.inputMgr.setPlaying(true);
+        }
+      },
+    });
 
     if (this.inputMgr.controlMode === 'mobile') {
       this.sceneMgr.setQuality(this.inputMgr.mobileSettings.mobileQuality);
@@ -94,7 +114,12 @@ export class Game {
         onStart: () => this.startGame(),
         onResume: () => this.resumeGame(),
         onPause: () => this.pauseGame(),
-        onRestart: () => this.startGame(),
+        onRestart: () => {
+          void this.restartWithAd();
+        },
+        onRewardedRevive: () => {
+          void this.reviveWithRewardedAd();
+        },
         onMainMenu: () => this.returnToMenu(),
         onControlsChange: (c) => {
           this.controls = c;
@@ -165,6 +190,9 @@ export class Game {
   }
 
   public async init(): Promise<void> {
+    void this.ads.init().then(() => {
+      this.syncReviveButton();
+    });
     await this.assets.loadManifest();
     this.vfx.setSmokeTexture(this.assets.textures.smokeSpriteMap);
     this.vfx.setSkidTexture(this.assets.textures.skidMarkMap);
@@ -217,15 +245,56 @@ export class Game {
     };
   }
 
+  public getAdStatus() {
+    return {
+      ...this.ads.getStatus(),
+      adPaused: this.adPaused,
+      revivedThisRun: this.revivedThisRun,
+    };
+  }
+
+  private syncReviveButton(): void {
+    this.ui.setReviveAvailable(this.ads.supportsRewarded && !this.revivedThisRun);
+  }
+
+  private async restartWithAd(): Promise<void> {
+    if (this.adPaused) return;
+    await this.ads.showInterstitial();
+    this.startGame();
+  }
+
+  private async reviveWithRewardedAd(): Promise<void> {
+    if (this.adPaused || this.state.phase !== 'gameover' || this.revivedThisRun) return;
+    const rewarded = await this.ads.showRewarded();
+    if (!rewarded) return;
+    this.revivedThisRun = true;
+    this.state.health = Math.round(this.state.maxHealth * 0.6);
+    this.state.ammo = this.state.maxAmmo;
+    this.state.shieldActive = true;
+    this.state.shieldTimer = this.state.shieldDuration;
+    this.state.shieldEnergy = 100;
+    this.state.phase = 'playing';
+    this.combat.reset();
+    this.threats.reset();
+    this.audio.resumeBgMusic();
+    this.inputMgr.setPlaying(true);
+    this.lastTime = performance.now();
+    this.syncReviveButton();
+    this.ads.gameplayStart();
+  }
+
   private startGame(): void {
     this.audio.unlock();
     this.audio.startBgMusic(true);
     if (this.inputMgr.controlMode === 'mobile') {
       void this.inputMgr.mobile.enableSensors();
     }
+    this.revivedThisRun = false;
+    this.syncReviveButton();
     this.state.resetRun();
     this.state.phase = 'playing';
     this.inputMgr.setPlaying(true);
+    this.ads.gameplayStart();
     this.world.reset();
     this.vehicle.reset(this.world.roadPath);
     this.car.group.position.copy(this.vehicle.position);
@@ -241,25 +310,28 @@ export class Game {
   }
 
   private pauseGame(): void {
-    if (this.state.phase !== 'playing') return;
+    if (this.state.phase !== 'playing' || this.adPaused) return;
     this.state.phase = 'paused';
     this.inputMgr.setPlaying(false);
+    this.ads.gameplayStop();
     this.audio.pauseBgMusic();
     this.audio.updateDrivingAudio(false, 0, false, false);
   }
 
   private resumeGame(): void {
-    if (this.state.phase !== 'paused') return;
+    if (this.state.phase !== 'paused' || this.adPaused) return;
     this.audio.unlock();
     this.audio.resumeBgMusic();
     this.state.phase = 'playing';
     this.inputMgr.setPlaying(true);
+    this.ads.gameplayStart();
     this.lastTime = performance.now();
   }
 
   private returnToMenu(): void {
     this.state.phase = 'menu';
     this.inputMgr.setPlaying(false);
+    this.ads.gameplayStop();
     this.world.reset();
     this.vehicle.reset(this.world.roadPath);
     this.car.group.position.copy(this.vehicle.position);
@@ -276,6 +348,7 @@ export class Game {
   }
 
   private onGlobalKeyDown = (e: KeyboardEvent): void => {
+    if (this.adPaused) return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (e.code === 'F3' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
       e.preventDefault();
@@ -328,6 +401,8 @@ export class Game {
     if (this.state.health <= 0) {
       this.state.phase = 'gameover';
       this.inputMgr.setPlaying(false);
+      this.ads.gameplayStop();
+      this.syncReviveButton();
       this.vfx.spawnExplosion(this.car.group.position, true);
       this.audio.playExplosion(true);
       this.audio.playGameOver();
@@ -338,6 +413,10 @@ export class Game {
 
   private loop = (now: number): void => {
     this.rafId = requestAnimationFrame(this.loop);
+    if (this.adPaused) {
+      this.lastTime = now;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
 
@@ -516,6 +595,7 @@ export class Game {
     );
 
     const prevEnemies = this.enemies.enemies.filter((e) => !e.destroyed).length;
+    const hadHeli = this.enemies.enemies.some((e) => !e.destroyed && e.type === 'helicopter');
     this.enemies.update(
       dt,
       this.elapsed,
@@ -528,6 +608,10 @@ export class Game {
       this.combat
     );
     const afterEnemies = this.enemies.enemies.filter((e) => !e.destroyed).length;
+    const hasHeli = this.enemies.enemies.some((e) => !e.destroyed && e.type === 'helicopter');
+    if (hadHeli && !hasHeli) {
+      this.ads.happyTime();
+    }
     if (afterEnemies < prevEnemies) {
       const killed = prevEnemies - afterEnemies;
       this.state.enemiesDestroyed += killed;
