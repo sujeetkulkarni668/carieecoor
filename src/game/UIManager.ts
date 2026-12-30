@@ -48,6 +48,10 @@ export class UIManager {
   private mobileAmmoVal!: HTMLElement;
   public touchZonesEl!: HTMLElement;
   private menuEl!: HTMLElement;
+  private menuHintEl!: HTMLElement;
+  private menuSettingsDrawer!: HTMLElement;
+  private menuSettingsBtn!: HTMLButtonElement;
+  private menuPanelEl!: HTMLElement;
   private pauseEl!: HTMLElement;
   private gameOverEl!: HTMLElement;
 
@@ -189,16 +193,31 @@ export class UIManager {
         </div>
       </div>
 
-      <!-- Main Menu -->
+      <!-- Main Menu (above-the-fold Play hero + collapsible Settings) -->
       <div class="overlay-screen" id="screen-menu">
-        <div class="menu-panel">
-          <div class="game-logo">VELOCITY STRIKE</div>
-          <div class="game-subtitle">Detected: ${platformLabel}</div>
-
-          <div class="mode-tabs">
-            <button class="mode-tab ${this.controlMode === 'desktop' ? 'active' : ''}" id="tab-pc">PC / Laptop Controls</button>
-            <button class="mode-tab ${this.controlMode === 'mobile' ? 'active' : ''}" id="tab-mobile">Mobile Controls</button>
+        <div class="menu-panel menu-panel-compact" id="menu-panel">
+          <div class="menu-hero">
+            <div class="game-logo">VELOCITY STRIKE</div>
+            <div class="game-subtitle">Highway Car-Combat Survival</div>
+            <div class="menu-hint" id="menu-hint">${
+              this.controlMode === 'mobile'
+                ? 'Tilt to Steer · Left: Nitro + Shield · Right: Fire'
+                : 'WASD / Arrows Drive · SPACE Fire · SHIFT Nitro + Shield'
+            }</div>
+            <div class="btn-row menu-primary-row">
+              <button class="btn btn-primary btn-play-hero" id="btn-start">Play</button>
+              <button class="btn" id="btn-menu-settings" type="button">Settings</button>
+              <button class="btn" id="btn-mute" type="button">${this.audioSettings.muted ? 'Unmute' : 'Mute'}</button>
+            </div>
           </div>
+
+          <div class="menu-settings-drawer hidden" id="menu-settings-drawer">
+            <div class="menu-detected">Detected: ${platformLabel}</div>
+
+            <div class="mode-tabs">
+              <button class="mode-tab ${this.controlMode === 'desktop' ? 'active' : ''}" id="tab-pc">PC / Laptop Controls</button>
+              <button class="mode-tab ${this.controlMode === 'mobile' ? 'active' : ''}" id="tab-mobile">Mobile Controls</button>
+            </div>
 
           <div id="section-pc" class="${this.controlMode === 'desktop' ? '' : 'hidden'}">
             <div class="controls-grid" id="controls-list"></div>
@@ -288,10 +307,6 @@ export class UIManager {
             <span>Engine Volume</span>
             <input type="range" id="vol-engine" min="0" max="1" step="0.05" value="${this.audioSettings.engineVolume}" />
           </div>
-
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btn-start">Launch Mission</button>
-            <button class="btn" id="btn-mute">${this.audioSettings.muted ? 'Unmute Audio' : 'Mute Audio'}</button>
           </div>
         </div>
       </div>
@@ -351,6 +366,10 @@ export class UIManager {
     this.mobileAmmoVal = this.root.querySelector('#mobile-ammo-val')!;
     this.touchZonesEl = this.root.querySelector('#mobile-touch-zones')!;
     this.menuEl = this.root.querySelector('#screen-menu')!;
+    this.menuPanelEl = this.root.querySelector('#menu-panel')!;
+    this.menuHintEl = this.root.querySelector('#menu-hint')!;
+    this.menuSettingsDrawer = this.root.querySelector('#menu-settings-drawer')!;
+    this.menuSettingsBtn = this.root.querySelector('#btn-menu-settings')!;
     this.pauseEl = this.root.querySelector('#screen-pause')!;
     this.gameOverEl = this.root.querySelector('#screen-gameover')!;
 
@@ -392,6 +411,12 @@ export class UIManager {
     this.tabMobileBtn.classList.toggle('active', mode === 'mobile');
     this.pcSettingsSection.classList.toggle('hidden', mode !== 'desktop');
     this.mobileSettingsSection.classList.toggle('hidden', mode !== 'mobile');
+    if (this.menuHintEl) {
+      this.menuHintEl.textContent =
+        mode === 'mobile'
+          ? 'Tilt to Steer · Left: Nitro + Shield · Right: Fire'
+          : 'WASD / Arrows Drive · SPACE Fire · SHIFT Nitro + Shield';
+    }
     this.actions.onControlModeChange(mode);
   }
 
@@ -510,12 +535,18 @@ export class UIManager {
       this.actions.onMainMenu();
     });
 
+    this.menuSettingsBtn.addEventListener('click', () => {
+      this.actions.onUiClick();
+      const willOpen = this.menuSettingsDrawer.classList.contains('hidden');
+      this.menuSettingsDrawer.classList.toggle('hidden', !willOpen);
+      this.menuPanelEl.classList.toggle('menu-panel-compact', !willOpen);
+      this.menuSettingsBtn.textContent = willOpen ? 'Hide Settings' : 'Settings';
+    });
+
     const muteBtn = this.root.querySelector('#btn-mute') as HTMLButtonElement;
     muteBtn.addEventListener('click', () => {
       this.audioSettings.muted = !this.audioSettings.muted;
-      muteBtn.textContent = this.audioSettings.muted
-        ? 'Unmute Audio'
-        : 'Mute Audio';
+      muteBtn.textContent = this.audioSettings.muted ? 'Unmute' : 'Mute';
       this.actions.onAudioChange({ ...this.audioSettings });
       this.actions.onUiClick();
     });

@@ -36,7 +36,6 @@ Paste **one** official SDK `<script>` tag into `<head>` of `index.html` before b
 - **Google AdSense (H5 Games Ads, self-hosted):**
   Include your approved AdSense script and initialize `window.adsbygoogle = window.adsbygoogle || []` + `window.adBreak` per Google's H5 Games Ads documentation.
 
-## Required Legal / Licensing Step Before Commercial Monetization
-- **`public/assets/audio/bg_music.mp3`** (`3,465,717` bytes) has **no embedded author/license ID3 tags** (only `LAME3.100` encoder metadata). You **must** confirm you hold commercial monetization rights for this track — or replace it with a cleared royalty-free / CC0 track — before submitting to CrazyGames, Poki, GamePix, Lagged, Yandex, GameDistribution, or AdSense.
-- All 3D models and procedural textures listed in `public/assets/asset-manifest.json` are project-owned original assets.
-- Optional size trim: legacy unused models (`pickup_ammo.glb`, `pickup_shield.glb`, `obstacle_*.glb`) are still in `public/assets/models/` and can be removed later if you want a smaller zip archive.
+## Asset & Licensing Status
+- **Audio:** All SFX, engine audio, and the car-radio background synth loop are generated procedurally in `src/game/AudioManager.ts` (zero external MP3 downloads, 100% original project-owned audio). *(The earlier unverified `bg_music.mp3` was removed; it remains in git history at `dbb998c` if you ever acquire/confirm commercial rights and want to restore it.)*
+- **3D Models & Textures:** All 5 shipped `.glb` models (`hypercar`, `combat_drone`, `surveillance_drone`, `attack_drone`, `helicopter`) and all textures in `public/assets/textures/hypercar/` are project-owned original assets (listed in `public/assets/asset-manifest.json`). Unused legacy `.glb` models were pruned to speed up portal loading.

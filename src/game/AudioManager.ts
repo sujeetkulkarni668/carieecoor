@@ -10,8 +10,10 @@ export class AudioManager {
   private sfxGain: GainNode | null = null;
   private engineGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
-  private bgMusic: HTMLAudioElement | null = null;
-  private bgMusicConnected = false;
+  private musicFilter: BiquadFilterNode | null = null;
+  private musicTimer: number | null = null;
+  private musicStep = 0;
+  private musicPlaying = false;
   private adMuted = false;
 
   private engineOsc1: OscillatorNode | null = null;
@@ -57,77 +59,110 @@ export class AudioManager {
     this.musicGain.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
 
-    this.initBgMusicElement();
+    this.musicFilter = this.ctx.createBiquadFilter();
+    this.musicFilter.type = 'lowpass';
+    this.musicFilter.frequency.value = 1150;
+    this.musicFilter.Q.value = 0.6;
+    this.musicFilter.connect(this.musicGain);
+
     this.noiseBuffer = this.createNoiseBuffer(2.0);
     this.setupContinuousLoops();
     this.applyVolumes();
   }
 
-  private initBgMusicElement(): void {
-    if (!this.bgMusic) {
-      const el = new Audio('./assets/audio/bg_music.mp3');
-      el.loop = true;
-      el.preload = 'auto';
-      el.volume = 1.0;
-      this.bgMusic = el;
-    }
-    if (this.ctx && this.musicGain && !this.bgMusicConnected) {
-      try {
-        const src = this.ctx.createMediaElementSource(this.bgMusic);
-        // Subtle warm cabin roll-off so SFX transients (gunfire, impacts) cut clearly on top
-        const radioFilter = this.ctx.createBiquadFilter();
-        radioFilter.type = 'lowpass';
-        radioFilter.frequency.value = 5200;
-        radioFilter.Q.value = 0.5;
-        src.connect(radioFilter);
-        radioFilter.connect(this.musicGain);
-        this.bgMusicConnected = true;
-      } catch {
-        // Fallback to HTMLAudioElement.volume if MediaElementSource cannot attach
-        this.bgMusicConnected = false;
+  private static readonly BGM_ROOTS = [110, 87.31, 130.81, 98]; // A2, F2, C3, G2
+  private static readonly BGM_CHORDS = [
+    [220, 261.63, 329.63], // Am
+    [174.61, 220, 261.63], // F
+    [261.63, 329.63, 392], // C
+    [196, 246.94, 293.66], // G
+  ];
+  private static readonly BGM_ARP = [0, 1, 2, 1, 2, 1, 0, 1];
+
+  private scheduleMusicStep(): void {
+    if (!this.musicPlaying || !this.ctx || !this.musicFilter) return;
+    if (this.adMuted || this.settings.muted || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const bar = Math.floor(this.musicStep / 8) % AudioManager.BGM_ROOTS.length;
+    const beatInBar = this.musicStep % 8;
+    const stepDur = 0.254; // ~118 BPM eighth notes
+
+    // Warm driving bass pulse
+    const bassFreq = AudioManager.BGM_ROOTS[bar];
+    const bassOsc = this.ctx.createOscillator();
+    const bassGain = this.ctx.createGain();
+    bassOsc.type = beatInBar % 2 === 0 ? 'sawtooth' : 'triangle';
+    bassOsc.frequency.setValueAtTime(beatInBar === 7 ? bassFreq * 1.122 : bassFreq, now);
+    bassGain.gain.setValueAtTime(0.001, now);
+    bassGain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.88);
+    bassOsc.connect(bassGain);
+    bassGain.connect(this.musicFilter);
+    bassOsc.start(now);
+    bassOsc.stop(now + stepDur);
+
+    // Subtle arpeggio pluck
+    const chord = AudioManager.BGM_CHORDS[bar];
+    const arpFreq = chord[AudioManager.BGM_ARP[beatInBar]] * 2;
+    const arpOsc = this.ctx.createOscillator();
+    const arpGain = this.ctx.createGain();
+    arpOsc.type = 'triangle';
+    arpOsc.frequency.setValueAtTime(arpFreq, now);
+    arpGain.gain.setValueAtTime(0.001, now);
+    arpGain.gain.linearRampToValueAtTime(0.075, now + 0.01);
+    arpGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 0.72);
+    arpOsc.connect(arpGain);
+    arpGain.connect(this.musicFilter);
+    arpOsc.start(now);
+    arpOsc.stop(now + stepDur * 0.75);
+
+    // Soft sustained synth pad on each bar downbeat
+    if (beatInBar === 0) {
+      for (const freq of chord) {
+        const padOsc = this.ctx.createOscillator();
+        const padGain = this.ctx.createGain();
+        padOsc.type = 'sine';
+        padOsc.frequency.setValueAtTime(freq, now);
+        padGain.gain.setValueAtTime(0.001, now);
+        padGain.gain.linearRampToValueAtTime(0.055, now + 0.35);
+        padGain.gain.exponentialRampToValueAtTime(0.001, now + stepDur * 7.8);
+        padOsc.connect(padGain);
+        padGain.connect(this.musicFilter);
+        padOsc.start(now);
+        padOsc.stop(now + stepDur * 8);
       }
     }
+
+    this.musicStep = (this.musicStep + 1) % 32;
   }
 
   public startBgMusic(restart = false): void {
     this.unlock();
-    this.initBgMusicElement();
-    if (!this.bgMusic) return;
-    if (restart) {
-      try {
-        this.bgMusic.currentTime = 0;
-      } catch {
-        // Ignore seek errors before metadata loads
-      }
-    }
+    if (restart) this.musicStep = 0;
+    this.musicPlaying = true;
     this.applyVolumes();
-    void this.bgMusic.play().catch(() => {
-      // Autoplay blocked until next user interaction
-    });
+    if (this.musicTimer === null) {
+      this.scheduleMusicStep();
+      this.musicTimer = window.setInterval(() => this.scheduleMusicStep(), 254);
+    }
   }
 
   public pauseBgMusic(): void {
-    this.bgMusic?.pause();
+    this.musicPlaying = false;
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
   }
 
   public resumeBgMusic(): void {
-    if (!this.bgMusic) {
-      this.startBgMusic(false);
-      return;
-    }
-    this.unlock();
-    this.applyVolumes();
-    void this.bgMusic.play().catch(() => {});
+    this.startBgMusic(false);
   }
 
   public stopBgMusic(): void {
-    if (!this.bgMusic) return;
-    this.bgMusic.pause();
-    try {
-      this.bgMusic.currentTime = 0;
-    } catch {
-      // Ignore seek errors
-    }
+    this.pauseBgMusic();
+    this.musicStep = 0;
   }
 
   private createNoiseBuffer(seconds: number): AudioBuffer {
@@ -202,24 +237,12 @@ export class AudioManager {
 
   public setAdMuted(muted: boolean): void {
     this.adMuted = muted;
-    if (muted) {
-      this.bgMusic?.pause();
-    } else if (this.bgMusic && !this.settings.muted) {
-      void this.bgMusic.play().catch(() => {});
-    }
     this.applyVolumes();
   }
 
   public applyVolumes(): void {
     const musicVol = this.settings.musicVolume ?? 0.06;
     const isMuted = this.settings.muted || this.adMuted;
-    if (this.bgMusic && !this.bgMusicConnected) {
-      this.bgMusic.volume = isMuted
-        ? 0
-        : Math.max(0, Math.min(1, this.settings.masterVolume * musicVol));
-    } else if (this.bgMusic) {
-      this.bgMusic.volume = 1.0;
-    }
     if (!this.ctx || !this.masterGain || !this.sfxGain || !this.engineGain) return;
     const master = isMuted ? 0 : this.settings.masterVolume;
     this.masterGain.gain.setTargetAtTime(master, this.ctx.currentTime, 0.03);

@@ -193,18 +193,18 @@ export class Game {
     void this.ads.init().then(() => {
       this.syncReviveButton();
     });
-    await this.assets.loadManifest();
+    void this.assets.loadManifest();
     this.vfx.setSmokeTexture(this.assets.textures.smokeSpriteMap);
     this.vfx.setSkidTexture(this.assets.textures.skidMarkMap);
     this.world.init(this.assets);
     this.sceneMgr.setMistListener((hex) => this.world.setMistColor(hex));
-    await this.car.init(this.assets);
-    this.sceneMgr.scene.add(this.car.group);
     await Promise.all([
+      this.car.init(this.assets),
       this.enemies.init(this.assets),
       this.obstacles.init(this.assets),
       this.pickups.init(this.assets),
     ]);
+    this.sceneMgr.scene.add(this.car.group);
 
     this.cameraCtrl.reset(this.car.group.position);
     this.lastTime = performance.now();
